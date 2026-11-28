@@ -1039,6 +1039,11 @@ export const coupons = pgTable('coupons', {
   // vendorId null = global coupon (applies to all vendors)
   // vendorId set = vendor-specific coupon (only for this vendor)
   vendorId: uuid('vendor_id').references(() => vendors.id),
+  // customerId null = applies to all customers
+  // customerId set = specific customer coupon (only for this customer)
+  customerId: uuid('customer_id').references(() => users.id, { onDelete: 'cascade' }),
+  // Source order if awarded on delivered order (under/over ₹100 / ₹200 threshold)
+  sourceOrderId: uuid('source_order_id'),
   // Creator / Vendor / Affiliate who owns this coupon code and earns commission
   beneficiaryUserId: uuid('beneficiary_user_id').references(() => users.id),
   // If false, coupon is hidden from the customer app's public list (owner shares manually)

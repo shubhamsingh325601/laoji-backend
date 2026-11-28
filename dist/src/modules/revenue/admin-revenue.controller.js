@@ -23,6 +23,7 @@ const revenue_config_service_1 = require("./revenue-config.service");
 const settlement_service_1 = require("./settlement.service");
 const rider_payout_service_1 = require("./rider-payout.service");
 const new_customer_delivery_service_1 = require("./new-customer-delivery.service");
+const pricing_service_1 = require("./pricing.service");
 const create_revenue_config_dto_1 = require("./dto/create-revenue-config.dto");
 class SetRiderPayoutTiersDto {
     tiers;
@@ -36,11 +37,13 @@ let AdminRevenueController = class AdminRevenueController {
     settlements;
     riderPayout;
     newCustomerDelivery;
-    constructor(revenueConfig, settlements, riderPayout, newCustomerDelivery) {
+    pricing;
+    constructor(revenueConfig, settlements, riderPayout, newCustomerDelivery, pricing) {
         this.revenueConfig = revenueConfig;
         this.settlements = settlements;
         this.riderPayout = riderPayout;
         this.newCustomerDelivery = newCustomerDelivery;
+        this.pricing = pricing;
     }
     create(user, dto) {
         return this.revenueConfig.create(user.sub, dto);
@@ -78,6 +81,21 @@ let AdminRevenueController = class AdminRevenueController {
     async setFreeThresholdTiers(body) {
         const saved = await this.newCustomerDelivery.replaceFreeThresholdTiers(body.tiers ?? []);
         return { tiers: saved };
+    }
+    async listMinOrderTiers() {
+        return { tiers: await this.pricing.listMinOrderTiers() };
+    }
+    async setMinOrderTiers(body) {
+        return { tiers: await this.pricing.replaceMinOrderTiers(body.tiers ?? []) };
+    }
+    getPricingSettings() {
+        return this.pricing.getSettings();
+    }
+    setPricingSettings(body) {
+        return this.pricing.saveSettings(body);
+    }
+    previewPricing(distanceKm, subtotal, outerZone) {
+        return this.pricing.preview(Number(distanceKm), Number(subtotal), outerZone === 'true');
     }
     listSettlements() {
         return this.settlements.listAllForAdmin();
@@ -166,6 +184,41 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], AdminRevenueController.prototype, "setFreeThresholdTiers", null);
 __decorate([
+    (0, common_1.Get)('delivery-min-order-tiers'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AdminRevenueController.prototype, "listMinOrderTiers", null);
+__decorate([
+    (0, common_1.Put)('delivery-min-order-tiers'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], AdminRevenueController.prototype, "setMinOrderTiers", null);
+__decorate([
+    (0, common_1.Get)('pricing-settings'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminRevenueController.prototype, "getPricingSettings", null);
+__decorate([
+    (0, common_1.Put)('pricing-settings'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AdminRevenueController.prototype, "setPricingSettings", null);
+__decorate([
+    (0, common_1.Get)('pricing/preview'),
+    __param(0, (0, common_1.Query)('distanceKm')),
+    __param(1, (0, common_1.Query)('subtotal')),
+    __param(2, (0, common_1.Query)('outerZone')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, String]),
+    __metadata("design:returntype", void 0)
+], AdminRevenueController.prototype, "previewPricing", null);
+__decorate([
     (0, common_1.Get)('settlements'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
@@ -178,6 +231,7 @@ exports.AdminRevenueController = AdminRevenueController = __decorate([
     __metadata("design:paramtypes", [revenue_config_service_1.RevenueConfigService,
         settlement_service_1.SettlementService,
         rider_payout_service_1.RiderPayoutService,
-        new_customer_delivery_service_1.NewCustomerDeliveryService])
+        new_customer_delivery_service_1.NewCustomerDeliveryService,
+        pricing_service_1.PricingService])
 ], AdminRevenueController);
 //# sourceMappingURL=admin-revenue.controller.js.map

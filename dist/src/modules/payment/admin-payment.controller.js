@@ -35,8 +35,18 @@ let AdminPaymentController = class AdminPaymentController {
     putSettings(user, dto) {
         return this.payments.updatePaymentSettings(dto, user.sub);
     }
+    testLink(body) {
+        const amount = Number(body?.amount ?? 1);
+        if (!Number.isFinite(amount) || amount < 1 || amount > 100) {
+            throw new common_1.BadRequestException('Test amount must be between ₹1 and ₹100.');
+        }
+        return this.payments.buildTestLink(Math.round(amount * 100) / 100);
+    }
     listPending() {
         return this.payments.listPendingForAdmin();
+    }
+    listFailed() {
+        return this.payments.listFailedForAdmin();
     }
     reconcile(user, id, dto) {
         return this.payments.reconcile(id, user.sub, dto.status);
@@ -72,11 +82,24 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AdminPaymentController.prototype, "putSettings", null);
 __decorate([
+    (0, common_1.Post)('test-link'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AdminPaymentController.prototype, "testLink", null);
+__decorate([
     (0, common_1.Get)('pending'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], AdminPaymentController.prototype, "listPending", null);
+__decorate([
+    (0, common_1.Get)('failed'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminPaymentController.prototype, "listFailed", null);
 __decorate([
     (0, common_1.Post)(':id/reconcile'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),

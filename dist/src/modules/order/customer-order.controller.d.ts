@@ -25,6 +25,7 @@ export declare class CustomerOrderController {
             message: string;
             autoApplied: boolean;
             details: {
+                id: string;
                 code: string;
                 discountType: string;
                 discountValue: number;
@@ -34,6 +35,8 @@ export declare class CustomerOrderController {
                 isFirstOrderOnly: boolean;
                 firstNOrders: number | null;
                 vendorId: string | null;
+                customerId: string | null;
+                sourceOrderId: string | null;
                 showInApp: boolean;
                 startsAt: Date | null;
                 expiresAt: Date | null;
@@ -59,6 +62,7 @@ export declare class CustomerOrderController {
             message: string;
             autoApplied: boolean;
             details: {
+                id: string;
                 code: string;
                 discountType: string;
                 discountValue: number;
@@ -68,6 +72,8 @@ export declare class CustomerOrderController {
                 isFirstOrderOnly: boolean;
                 firstNOrders: number | null;
                 vendorId: string | null;
+                customerId: string | null;
+                sourceOrderId: string | null;
                 showInApp: boolean;
                 startsAt: Date | null;
                 expiresAt: Date | null;

@@ -8,7 +8,8 @@ export declare class PublicCouponController {
     private readonly jwtService;
     private readonly config;
     constructor(couponService: CouponService, jwtService: JwtService, config: ConfigService);
-    listActive(vendorId?: string): Promise<{
+    listActive(vendorId?: string, req?: Request): Promise<{
+        id: string;
         code: string;
         discountType: string;
         discountValue: number;
@@ -18,12 +19,14 @@ export declare class PublicCouponController {
         isFirstOrderOnly: boolean;
         firstNOrders: number | null;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         showInApp: boolean;
         startsAt: Date | null;
         expiresAt: Date | null;
-        id: string;
     }[]>;
-    listCoupons(vendorId?: string): Promise<{
+    listCoupons(vendorId?: string, req?: Request): Promise<{
+        id: string;
         code: string;
         discountType: string;
         discountValue: number;
@@ -33,10 +36,11 @@ export declare class PublicCouponController {
         isFirstOrderOnly: boolean;
         firstNOrders: number | null;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         showInApp: boolean;
         startsAt: Date | null;
         expiresAt: Date | null;
-        id: string;
     }[]>;
     validate(dto: ValidateCouponDto, req: Request): Promise<import("./coupon.service").CouponEvaluation>;
     private userIdFrom;

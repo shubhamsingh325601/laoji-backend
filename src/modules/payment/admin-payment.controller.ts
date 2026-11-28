@@ -43,6 +43,11 @@ export class AdminPaymentController {
     return this.payments.listPendingForAdmin();
   }
 
+  @Get('failed')
+  listFailed() {
+    return this.payments.listFailedForAdmin();
+  }
+
   @Post(':id/reconcile')
   reconcile(@CurrentUser() user: JwtAccessPayload, @Param('id') id: string, @Body() dto: ReconcilePaymentDto) {
     return this.payments.reconcile(id, user.sub, dto.status);

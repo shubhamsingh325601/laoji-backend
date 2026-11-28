@@ -13,6 +13,7 @@ export declare function calcReferralReward(orderSubtotal: number, pct: number, m
 export declare class WalletService implements OnModuleInit {
     private readonly db;
     private readonly notifications;
+    private readonly logger;
     constructor(db: Db, notifications: NotificationService);
     onModuleInit(): Promise<void>;
     getSettingNumber(key: string, fallback: number): Promise<number>;
@@ -31,10 +32,14 @@ export declare class WalletService implements OnModuleInit {
         expiredCount: number;
         totalExpiredAmount: number;
     }>;
+    expireOldCoupons(): Promise<number>;
+    sendApproachingExpiryNotifications(): Promise<number>;
     processAllExpirations(): Promise<{
         scratchCardsExpired: number;
         walletCreditsExpired: number;
         totalWalletAmountExpired: number;
+        couponsExpired: number;
+        remindersSent: number;
     }>;
     deductWalletFifo(txDb: any, userId: string, debitAmount: number): Promise<void>;
     debitCustomerForOrder(customerId: string, maxAmount: number, orderId: string, orderType: 'grocery' | 'food'): Promise<number>;

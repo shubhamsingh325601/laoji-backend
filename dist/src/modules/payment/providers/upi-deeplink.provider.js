@@ -28,6 +28,13 @@ let UpiDeepLinkProvider = class UpiDeepLinkProvider {
         this.db = db;
     }
     async initiate({ orderId, amount }) {
+        return {
+            status: 'pending',
+            upiDeepLink: await this.buildLink(orderId, amount, `Laoji Order ${orderId.slice(0, 8).toUpperCase()}`),
+            providerRef: orderId,
+        };
+    }
+    async buildLink(orderId, amount, note) {
         let vpa = this.config.get('UPI_VPA') || '8005949152-3@ybl';
         let payeeName = this.config.get('UPI_PAYEE_NAME') || 'Laoji';
         if (this.db) {
@@ -55,18 +62,15 @@ let UpiDeepLinkProvider = class UpiDeepLinkProvider {
             pa: vpa,
             pn: payeeName,
             am: amount.toFixed(2),
-            tr: orderId,
-            tn: `Laoji Order ${orderId.slice(0, 8).toUpperCase()}`,
+            tr: orderId.replace(/-/g, ''),
+            tn: note,
             cu: 'INR',
+            mode: '04',
         };
         const query = Object.entries(params)
             .map(([key, value]) => `${key}=${encodeURIComponent(value).replace(/%40/g, '@')}`)
             .join('&');
-        return {
-            status: 'pending',
-            upiDeepLink: `upi://pay?${query}`,
-            providerRef: orderId,
-        };
+        return `upi://pay?${query}`;
     }
     async verify(_params) {
         throw new Error('UpiDeepLinkProvider cannot auto-verify payments — no PSP webhook exists at MVP. Use customer self-confirmation or admin manual reconciliation instead.');

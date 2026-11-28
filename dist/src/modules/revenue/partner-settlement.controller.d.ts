@@ -11,6 +11,7 @@ export declare class PartnerSettlementController {
         vendorPayout: number;
         deliveryPayout: number;
         platformShare: number;
+        deliveryMargin: number;
         commissionPctSnapshot: number;
         createdAt: Date;
     }[]>;

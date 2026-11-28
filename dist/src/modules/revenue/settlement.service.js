@@ -18,14 +18,20 @@ const drizzle_orm_1 = require("drizzle-orm");
 const database_module_1 = require("../../config/database.module");
 const schema_1 = require("../../../drizzle/schema");
 const wallet_service_1 = require("../wallet/wallet.service");
+const coupon_service_1 = require("../coupon/coupon.service");
+const notification_service_1 = require("../notification/notification.service");
 const rider_payout_service_1 = require("./rider-payout.service");
 let SettlementService = class SettlementService {
     db;
     wallet;
+    couponService;
+    notifications;
     riderPayouts;
-    constructor(db, wallet, riderPayouts) {
+    constructor(db, wallet, couponService, notifications, riderPayouts) {
         this.db = db;
         this.wallet = wallet;
+        this.couponService = couponService;
+        this.notifications = notifications;
         this.riderPayouts = riderPayouts;
     }
     async vendorIdForUser(userId) {
@@ -46,13 +52,23 @@ let SettlementService = class SettlementService {
         if (!order)
             return null;
         const riderPayout = await this.riderPayouts.forOrder(type, orderId);
+        const vendorPayout = Math.round((order.subtotal - order.platformCommission) * 100) / 100;
+        let collectedFee = order.deliveryFee;
+        if (order.couponCode) {
+            const [coupon] = await this.db.select().from(schema_1.coupons).where((0, drizzle_orm_1.eq)(schema_1.coupons.code, order.couponCode)).limit(1);
+            if (coupon?.discountType === 'free_delivery') {
+                collectedFee = Math.max(0, order.deliveryFee - (order.discount ?? 0));
+            }
+        }
+        const deliveryMargin = Math.round(collectedFee * 100) / 100;
         const [settlement] = await this.db
             .insert(schema_1.settlements)
             .values({
             ...(type === 'grocery' ? { groceryOrderId: orderId } : { foodOrderId: orderId }),
-            vendorPayout: Math.round((order.subtotal - order.platformCommission) * 100) / 100,
+            vendorPayout,
             deliveryPayout: riderPayout,
             platformShare: order.platformCommission,
+            deliveryMargin,
             commissionPctSnapshot: order.commissionPct,
         })
             .returning();
@@ -60,10 +76,10 @@ let SettlementService = class SettlementService {
             await this.confirmAffiliateCommission(order, type, orderId);
         }
         try {
-            await this.wallet.issueScratchCard(order.customerId, type, orderId);
+            await this.issueCustomerOrderReward(order, type, orderId);
         }
         catch (err) {
-            console.error('[SettlementService] Failed to issue scratch card on order delivery:', err);
+            console.error('[SettlementService] Failed to issue customer order reward on delivery:', err);
         }
         try {
             await this.wallet.creditReferralReward(order.customerId, type, orderId, order.subtotal);
@@ -138,6 +154,82 @@ let SettlementService = class SettlementService {
             console.error('[SettlementService] Failed to credit affiliate commission on order delivery:', err);
         }
     }
+    async issueCustomerOrderReward(order, type, orderId) {
+        const subtotal = Number(order.subtotal) || 0;
+        const validityDays = await this.wallet.scratchCardExpiryDays();
+        const expiresAt = new Date(Date.now() + validityDays * 86400000);
+        if (subtotal < 100) {
+            const card = await this.wallet.issueScratchCard(order.customerId, type, orderId);
+            if (card) {
+                this.notifications.notifyPush(order.customerId, 'order_scratch_card_earned', {
+                    title: '🎉 You earned a Scratch Card!',
+                    body: `Scratch now to win ₹1–₹5 in wallet cashback! Valid for ${validityDays} days.`,
+                    data: {
+                        orderId,
+                        orderType: type,
+                        scratchCardId: card.id,
+                        expiresAt: expiresAt.toISOString(),
+                    },
+                });
+            }
+        }
+        else if (subtotal < 200) {
+            const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+            const code = `SAVE5-${randomSuffix}`;
+            await this.couponService.create({
+                code,
+                discountType: 'percentage',
+                discountValue: 5,
+                minOrderValue: 100,
+                maxDiscount: 50,
+                description: '5% OFF on your next order (Order reward)',
+                customerId: order.customerId,
+                sourceOrderId: orderId,
+                maxUsesPerUser: 1,
+                isActive: true,
+                showInApp: true,
+                expiresAt: expiresAt.toISOString(),
+            });
+            this.notifications.notifyPush(order.customerId, 'order_coupon_reward_5', {
+                title: '🎁 5% OFF Coupon Earned!',
+                body: `Use code ${code} for 5% discount on your next order (Min order ₹100). Valid for ${validityDays} days!`,
+                data: {
+                    orderId,
+                    orderType: type,
+                    couponCode: code,
+                    expiresAt: expiresAt.toISOString(),
+                },
+            });
+        }
+        else {
+            const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+            const code = `SAVE10-${randomSuffix}`;
+            await this.couponService.create({
+                code,
+                discountType: 'percentage',
+                discountValue: 10,
+                minOrderValue: 200,
+                maxDiscount: 100,
+                description: '10% OFF on your next order (Order reward)',
+                customerId: order.customerId,
+                sourceOrderId: orderId,
+                maxUsesPerUser: 1,
+                isActive: true,
+                showInApp: true,
+                expiresAt: expiresAt.toISOString(),
+            });
+            this.notifications.notifyPush(order.customerId, 'order_coupon_reward_10', {
+                title: '🎁 10% OFF Coupon Earned!',
+                body: `Use code ${code} for 10% discount on your next order (Min order ₹200). Valid for ${validityDays} days!`,
+                data: {
+                    orderId,
+                    orderType: type,
+                    couponCode: code,
+                    expiresAt: expiresAt.toISOString(),
+                },
+            });
+        }
+    }
     async listForVendor(vendorId) {
         const groceryRows = await this.db.select().from(schema_1.groceryOrders).where((0, drizzle_orm_1.eq)(schema_1.groceryOrders.vendorId, vendorId));
         const restaurantRows = await this.db.select().from(schema_1.restaurants).where((0, drizzle_orm_1.eq)(schema_1.restaurants.vendorId, vendorId));
@@ -176,6 +268,7 @@ let SettlementService = class SettlementService {
             vendorPayout: s.vendorPayout,
             deliveryPayout: s.deliveryPayout,
             platformShare: s.platformShare,
+            deliveryMargin: s.deliveryMargin,
             commissionPctSnapshot: s.commissionPctSnapshot,
             createdAt: s.createdAt,
         };
@@ -206,6 +299,8 @@ exports.SettlementService = SettlementService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, common_1.Inject)(database_module_1.DRIZZLE)),
     __metadata("design:paramtypes", [Object, wallet_service_1.WalletService,
+        coupon_service_1.CouponService,
+        notification_service_1.NotificationService,
         rider_payout_service_1.RiderPayoutService])
 ], SettlementService);
 //# sourceMappingURL=settlement.service.js.map

@@ -377,5 +377,7 @@ export declare class AdminWalletController {
         scratchCardsExpired: number;
         walletCreditsExpired: number;
         totalWalletAmountExpired: number;
+        couponsExpired: number;
+        remindersSent: number;
     }>;
 }

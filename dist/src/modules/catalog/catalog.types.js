@@ -77,7 +77,7 @@ function isCategoryVisibleTo(categoryType, vendorBusinessType) {
         (cat === 'bakery' && types.includes('bakery_sweets')));
 }
 exports.DEFAULT_PICKUP = { lat: 24.924, lng: 76.283 };
-exports.DEFAULT_VENDOR_RADIUS_KM = 4;
+exports.DEFAULT_VENDOR_RADIUS_KM = 10;
 const FALLBACK_PICKUPS = [exports.DEFAULT_PICKUP, { lat: 16.705, lng: 74.2433 }];
 function isDefaultPickup(lat, lng) {
     return FALLBACK_PICKUPS.some((p) => p.lat === lat && p.lng === lng);

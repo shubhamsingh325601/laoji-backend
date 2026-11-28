@@ -1,10 +1,12 @@
-import { BadRequestException, Inject, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Db } from '../../config/database.module';
 import { DRIZZLE } from '../../config/database.module';
 import {
+  coupons,
+  notificationLog,
   platformSettings,
   scratchCards,
   users,
@@ -40,6 +42,8 @@ export function calcReferralReward(orderSubtotal: number, pct: number, maxAmount
 
 @Injectable()
 export class WalletService implements OnModuleInit {
+  private readonly logger = new Logger(WalletService.name);
+
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     private readonly notifications: NotificationService,
@@ -240,15 +244,225 @@ export class WalletService implements OnModuleInit {
   }
 
   /**
-   * Run sweep for both scratch cards and wallet credits platform-wide.
+   * Expire coupons whose validity date has passed.
+   */
+  async expireOldCoupons(): Promise<number> {
+    const expired = await this.db
+      .update(coupons)
+      .set({ isActive: false })
+      .where(and(eq(coupons.isActive, true), isNotNull(coupons.expiresAt), lt(coupons.expiresAt, new Date())))
+      .returning({ id: coupons.id });
+    return expired.length;
+  }
+
+  /**
+   * Send automated expiry warnings to customers 5 days and 1 day before expiration
+   * for unscratched scratch cards, active customer coupons, and expiring wallet credits.
+   */
+  async sendApproachingExpiryNotifications(): Promise<number> {
+    let sentCount = 0;
+    const now = new Date();
+
+    // 1. Unscratched Scratch Cards
+    try {
+      const activeCards = await this.db
+        .select({
+          id: scratchCards.id,
+          userId: scratchCards.userId,
+          expiresAt: scratchCards.expiresAt,
+        })
+        .from(scratchCards)
+        .where(
+          and(
+            eq(scratchCards.status, 'unscratched'),
+            isNotNull(scratchCards.expiresAt),
+            gt(scratchCards.expiresAt, now),
+          ),
+        );
+
+      for (const card of activeCards) {
+        if (!card.expiresAt) continue;
+        const msRemaining = card.expiresAt.getTime() - now.getTime();
+        const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+
+        if (daysRemaining === 5 || daysRemaining === 1) {
+          const template = daysRemaining === 1 ? 'scratch_card_expiring_1d' : 'scratch_card_expiring_5d';
+          const [alreadySent] = await this.db
+            .select({ id: notificationLog.id })
+            .from(notificationLog)
+            .where(
+              and(
+                eq(notificationLog.userId, card.userId),
+                eq(notificationLog.template, template),
+                sql`${notificationLog.payloadJson}->>'scratchCardId' = ${card.id}`,
+              ),
+            )
+            .limit(1);
+
+          if (!alreadySent) {
+            this.notifications.notifyPush(card.userId, template, {
+              title: daysRemaining === 1 ? '⚠️ Final Day: Scratch Card Expiring!' : '⏰ Scratch Card Expiring in 5 Days!',
+              body:
+                daysRemaining === 1
+                  ? 'Your ₹1–₹5 scratch card expires in 24 hours. Scratch it now to claim your wallet cashback!'
+                  : 'Your ₹1–₹5 scratch card expires in 5 days. Don\'t forget to scratch and claim your reward!',
+              data: {
+                scratchCardId: card.id,
+                daysRemaining: String(daysRemaining),
+                type: 'scratch_card_reminder',
+              },
+            });
+            sentCount += 1;
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.error('Failed to send scratch card expiry reminders', err);
+    }
+
+    // 2. Customer Personal & Reward Coupons
+    try {
+      const activeCoupons = await this.db
+        .select({
+          id: coupons.id,
+          code: coupons.code,
+          discountType: coupons.discountType,
+          discountValue: coupons.discountValue,
+          customerId: coupons.customerId,
+          expiresAt: coupons.expiresAt,
+        })
+        .from(coupons)
+        .where(
+          and(
+            eq(coupons.isActive, true),
+            isNotNull(coupons.customerId),
+            isNotNull(coupons.expiresAt),
+            gt(coupons.expiresAt, now),
+          ),
+        );
+
+      for (const coupon of activeCoupons) {
+        if (!coupon.expiresAt || !coupon.customerId) continue;
+        const msRemaining = coupon.expiresAt.getTime() - now.getTime();
+        const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+
+        if (daysRemaining === 5 || daysRemaining === 1) {
+          const template = daysRemaining === 1 ? 'coupon_expiring_1d' : 'coupon_expiring_5d';
+          const [alreadySent] = await this.db
+            .select({ id: notificationLog.id })
+            .from(notificationLog)
+            .where(
+              and(
+                eq(notificationLog.userId, coupon.customerId),
+                eq(notificationLog.template, template),
+                sql`${notificationLog.payloadJson}->>'couponId' = ${coupon.id}`,
+              ),
+            )
+            .limit(1);
+
+          if (!alreadySent) {
+            const discountLabel = coupon.discountType === 'percentage'
+              ? `${coupon.discountValue}% OFF`
+              : `₹${coupon.discountValue} OFF`;
+
+            this.notifications.notifyPush(coupon.customerId, template, {
+              title:
+                daysRemaining === 1
+                  ? `⚠️ Last Chance: ${coupon.code} Expires Tomorrow!`
+                  : `🎟️ Coupon ${coupon.code} Expiring in 5 Days!`,
+              body:
+                daysRemaining === 1
+                  ? `Your exclusive ${discountLabel} coupon "${coupon.code}" expires in 24 hours. Apply it on your next order before it expires!`
+                  : `Your ${discountLabel} coupon "${coupon.code}" expires in 5 days. Tap to use it on your next order!`,
+              data: {
+                couponId: coupon.id,
+                couponCode: coupon.code,
+                daysRemaining: String(daysRemaining),
+                type: 'coupon_reminder',
+              },
+            });
+            sentCount += 1;
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.error('Failed to send coupon expiry reminders', err);
+    }
+
+    // 3. Customer Expiring Wallet Credits
+    try {
+      const activeCredits = await this.db
+        .select({
+          id: walletTransactions.id,
+          userId: walletTransactions.userId,
+          remainingAmount: walletTransactions.remainingAmount,
+          expiresAt: walletTransactions.expiresAt,
+        })
+        .from(walletTransactions)
+        .where(
+          and(
+            gt(walletTransactions.amount, 0),
+            gt(walletTransactions.remainingAmount, 0),
+            eq(walletTransactions.status, 'completed'),
+            isNotNull(walletTransactions.expiresAt),
+            gt(walletTransactions.expiresAt, now),
+          ),
+        );
+
+      for (const credit of activeCredits) {
+        if (!credit.expiresAt || !credit.remainingAmount || credit.remainingAmount <= 0) continue;
+        const msRemaining = credit.expiresAt.getTime() - now.getTime();
+        const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+
+        if (daysRemaining === 5 || daysRemaining === 1) {
+          const template = daysRemaining === 1 ? 'wallet_credit_expiring_1d' : 'wallet_credit_expiring_5d';
+          const [alreadySent] = await this.db
+            .select({ id: notificationLog.id })
+            .from(notificationLog)
+            .where(
+              and(
+                eq(notificationLog.userId, credit.userId),
+                eq(notificationLog.template, template),
+                sql`${notificationLog.payloadJson}->>'creditId' = ${credit.id}`,
+              ),
+            )
+            .limit(1);
+
+          if (!alreadySent) {
+            this.notifications.notifyPush(credit.userId, template, {
+              title: daysRemaining === 1 ? '⚠️ Wallet Balance Expiring Soon!' : '💰 Wallet Balance Expiring in 5 Days!',
+              body: `₹${credit.remainingAmount} in your Laoji Wallet expires in ${daysRemaining} day(s). Use it on your next order before it expires!`,
+              data: {
+                creditId: credit.id,
+                daysRemaining: String(daysRemaining),
+                type: 'wallet_credit_reminder',
+              },
+            });
+            sentCount += 1;
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.error('Failed to send wallet credit expiry reminders', err);
+    }
+
+    return sentCount;
+  }
+
+  /**
+   * Run sweep for scratch cards, wallet credits, and coupons platform-wide, and dispatch reminders.
    */
   async processAllExpirations() {
     const cardsExpired = await this.expireOldScratchCards();
     const walletRes = await this.expireOldWalletAmounts();
+    const couponsExpired = await this.expireOldCoupons();
+    const remindersSent = await this.sendApproachingExpiryNotifications();
     return {
       scratchCardsExpired: cardsExpired,
       walletCreditsExpired: walletRes.expiredCount,
       totalWalletAmountExpired: walletRes.totalExpiredAmount,
+      couponsExpired,
+      remindersSent,
     };
   }
 

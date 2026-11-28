@@ -82,6 +82,7 @@ export class UpiDeepLinkProvider implements PaymentProvider {
       tr: orderId.replace(/-/g, ''),
       tn: note,
       cu: 'INR',
+      mode: '04', // NPCI standard: mode 04 = mobile in-app Intent (prevents UPI apps from treating it as a gallery QR scan)
     };
     const query = Object.entries(params)
       .map(([key, value]) => `${key}=${encodeURIComponent(value).replace(/%40/g, '@')}`)

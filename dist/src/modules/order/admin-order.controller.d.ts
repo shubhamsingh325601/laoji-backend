@@ -1348,4 +1348,14 @@ export declare class AdminOrderController {
         deliveryOtp: string | null;
         createdAt: Date;
     }>;
+    deleteOrder(user: JwtAccessPayload, type: 'grocery' | 'food', id: string): Promise<{
+        success: boolean;
+        id: string;
+        type: "grocery" | "food";
+    }>;
+    deleteOrderWithoutType(user: JwtAccessPayload, id: string): Promise<{
+        success: boolean;
+        id: string;
+        type: "grocery" | "food";
+    }>;
 }

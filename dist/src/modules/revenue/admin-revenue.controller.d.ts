@@ -3,6 +3,7 @@ import { RevenueConfigService } from './revenue-config.service';
 import { SettlementService } from './settlement.service';
 import { RiderPayoutService } from './rider-payout.service';
 import { NewCustomerDeliveryService } from './new-customer-delivery.service';
+import { PricingService } from './pricing.service';
 import { CreateRevenueConfigDto } from './dto/create-revenue-config.dto';
 declare class SetRiderPayoutTiersDto {
     tiers: unknown[];
@@ -12,19 +13,20 @@ export declare class AdminRevenueController {
     private readonly settlements;
     private readonly riderPayout;
     private readonly newCustomerDelivery;
-    constructor(revenueConfig: RevenueConfigService, settlements: SettlementService, riderPayout: RiderPayoutService, newCustomerDelivery: NewCustomerDeliveryService);
+    private readonly pricing;
+    constructor(revenueConfig: RevenueConfigService, settlements: SettlementService, riderPayout: RiderPayoutService, newCustomerDelivery: NewCustomerDeliveryService, pricing: PricingService);
     create(user: JwtAccessPayload, dto: CreateRevenueConfigDto): Promise<{
         id: string;
         createdAt: Date;
         commissionPct: number;
-        scope: "vendor" | "category" | "global";
-        minOrderValue: number | null;
+        scope: "vendor" | "global" | "category";
         scopeRefId: string | null;
         deliveryFeeFlat: number;
         freeDeliveryThreshold: number | null;
         deliveryFeeTier1: number | null;
         deliveryFeeTier2: number | null;
         deliveryFeeTier3: number | null;
+        minOrderValue: number | null;
         codThreshold: number | null;
         notes: string | null;
         effectiveFrom: Date;
@@ -33,7 +35,7 @@ export declare class AdminRevenueController {
     listAll(): Promise<{
         createdByLabel: string;
         id: string;
-        scope: "vendor" | "category" | "global";
+        scope: "vendor" | "global" | "category";
         scopeRefId: string | null;
         commissionPct: number;
         deliveryFeeFlat: number;
@@ -85,6 +87,26 @@ export declare class AdminRevenueController {
             minOrderAmount: number;
         }[];
     }>;
+    listMinOrderTiers(): Promise<{
+        tiers: import("./pricing.service").MinOrderTier[];
+    }>;
+    setMinOrderTiers(body: {
+        tiers: unknown;
+    }): Promise<{
+        tiers: import("./pricing.service").MinOrderTier[];
+    }>;
+    getPricingSettings(): Promise<import("./pricing.service").PricingSettings>;
+    setPricingSettings(body: unknown): Promise<import("./pricing.service").PricingSettings>;
+    previewPricing(distanceKm: string, subtotal: string, outerZone?: string): Promise<{
+        distanceKm: number;
+        subtotal: number;
+        outerZone: boolean;
+        minOrderValue: number;
+        belowMinimum: boolean;
+        freeDeliveryThreshold: number;
+        deliveryFee: number;
+        total: number;
+    }>;
     listSettlements(): Promise<{
         id: string;
         type: "grocery" | "food";
@@ -93,6 +115,7 @@ export declare class AdminRevenueController {
         vendorPayout: number;
         deliveryPayout: number;
         platformShare: number;
+        deliveryMargin: number;
         commissionPctSnapshot: number;
         createdAt: Date;
     }[]>;

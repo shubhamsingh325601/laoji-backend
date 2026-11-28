@@ -33,9 +33,9 @@ const coupon_service_1 = require("../coupon/coupon.service");
 const vendor_discounts_service_1 = require("../vendor-discounts/vendor-discounts.service");
 const wallet_service_1 = require("../wallet/wallet.service");
 const catalog_types_1 = require("../catalog/catalog.types");
+const pricing_service_1 = require("../revenue/pricing.service");
+const service_area_service_1 = require("../service-area/service-area.service");
 const meal_slots_1 = require("../catalog/meal-slots");
-const LONG_DISTANCE_KM = 5;
-const LONG_DISTANCE_FREE_DELIVERY_MIN = 200;
 const CONFIRMED_PAYMENT_STATUSES = ['paid', 'pending_cod', 'collected', 'refund_pending', 'refunded'];
 const STATUS_SEQUENCE = ['vendor_accepted', 'preparing', 'ready', 'handed_over'];
 let OrderService = class OrderService {
@@ -50,7 +50,9 @@ let OrderService = class OrderService {
     vendorDiscounts;
     wallet;
     newCustomerDelivery;
-    constructor(db, allocation, catalog, delivery, payments, notifications, revenueConfig, coupons, vendorDiscounts, wallet, newCustomerDelivery) {
+    pricing;
+    serviceAreas;
+    constructor(db, allocation, catalog, delivery, payments, notifications, revenueConfig, coupons, vendorDiscounts, wallet, newCustomerDelivery, pricing, serviceAreas) {
         this.db = db;
         this.allocation = allocation;
         this.catalog = catalog;
@@ -62,6 +64,8 @@ let OrderService = class OrderService {
         this.vendorDiscounts = vendorDiscounts;
         this.wallet = wallet;
         this.newCustomerDelivery = newCustomerDelivery;
+        this.pricing = pricing;
+        this.serviceAreas = serviceAreas;
         this.payments.onPaymentSatisfied.subscribe(({ type, orderId }) => {
             this.handlePaymentSatisfied(type, orderId).catch((err) => {
                 console.error('[OrderService] handlePaymentSatisfied error:', err);
@@ -92,25 +96,14 @@ let OrderService = class OrderService {
         return { candidate, revenue, ...pricing };
     }
     async priceTotals(customerId, subtotal, distanceKm, revenue, couponCode, vendorId, dropoff) {
-        const outerZone = (0, catalog_types_1.isOutsideCoreZone)(dropoff.lat, dropoff.lng);
-        if (distanceKm > LONG_DISTANCE_KM) {
-            revenue = {
-                ...revenue,
-                freeDeliveryThreshold: Math.max(revenue.freeDeliveryThreshold, LONG_DISTANCE_FREE_DELIVERY_MIN),
-            };
-        }
-        const perDistanceThreshold = await this.newCustomerDelivery.freeDeliveryThreshold(distanceKm, revenue.freeDeliveryThreshold);
-        if (perDistanceThreshold !== revenue.freeDeliveryThreshold) {
-            revenue = { ...revenue, freeDeliveryThreshold: perDistanceThreshold };
-        }
+        const area = await this.serviceAreas.assertCovered(dropoff.lat, dropoff.lng);
+        const pricingSettings = await this.pricing.getSettings();
+        const centre = area ?? { centerLat: catalog_types_1.DEFAULT_PICKUP.lat, centerLng: catalog_types_1.DEFAULT_PICKUP.lng };
+        const outerZone = (0, catalog_types_1.haversineKm)(centre.centerLat, centre.centerLng, dropoff.lat, dropoff.lng) > pricingSettings.outerZoneRadiusKm;
         const offer = await this.newCustomerDelivery.offerFor(customerId, distanceKm);
-        let baseFee = 0;
-        if (!offer.applied && subtotal < revenue.freeDeliveryThreshold) {
-            baseFee =
-                (await this.newCustomerDelivery.feeForDistance(distanceKm)) ??
-                    this.revenueConfig.calculateDeliveryFee(revenue, subtotal, distanceKm);
-        }
-        const deliveryFee = outerZone && baseFee > 0 ? catalog_types_1.OUTER_ZONE_DELIVERY_FEE : baseFee;
+        const quote = await this.pricing.deliveryQuote({ revenue, distanceKm, subtotal, outerZone, offerApplied: offer.applied });
+        revenue = quote.revenue;
+        const deliveryFee = quote.deliveryFee;
         const ctx = { subtotal, deliveryFee, userId: customerId, vendorId, noFreeDeliveryVoucher: outerZone };
         let code = couponCode?.trim().toUpperCase() ?? '';
         let autoApplied = false;
@@ -1609,6 +1602,77 @@ let OrderService = class OrderService {
             console.error('[OrderService] recordPendingAffiliateCommission failed:', err);
         }
     }
+    async deleteOrderByAdmin(adminUserId, type, orderId) {
+        const table = type === 'grocery' ? schema_1.groceryOrders : schema_1.foodOrders;
+        const [order] = await this.db.select().from(table).where((0, drizzle_orm_1.eq)(table.id, orderId)).limit(1);
+        if (!order)
+            throw new common_1.NotFoundException('Order not found');
+        try {
+            await this.wallet.cancelPendingCommission(type, orderId);
+        }
+        catch (err) {
+            console.warn('[OrderService] deleteOrderByAdmin: cancelPendingCommission error', err);
+        }
+        try {
+            await this.db
+                .delete(schema_1.walletTransactions)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.walletTransactions.orderId, orderId), (0, drizzle_orm_1.eq)(schema_1.walletTransactions.status, 'pending')));
+            await this.db
+                .update(schema_1.walletTransactions)
+                .set({ orderId: null })
+                .where((0, drizzle_orm_1.eq)(schema_1.walletTransactions.orderId, orderId));
+        }
+        catch (err) {
+            console.warn('[OrderService] deleteOrderByAdmin: walletTransactions cleanup error', err);
+        }
+        try {
+            await this.db.delete(schema_1.scratchCards).where((0, drizzle_orm_1.eq)(schema_1.scratchCards.orderId, orderId));
+        }
+        catch (err) {
+            console.warn('[OrderService] deleteOrderByAdmin: scratchCards cleanup error', err);
+        }
+        try {
+            await this.db.delete(schema_1.vendorDiscountRedemptions).where((0, drizzle_orm_1.eq)(schema_1.vendorDiscountRedemptions.orderId, orderId));
+        }
+        catch (err) {
+            console.warn('[OrderService] deleteOrderByAdmin: vendorDiscountRedemptions cleanup error', err);
+        }
+        if (type === 'grocery') {
+            await this.db.delete(schema_1.groceryOrderItems).where((0, drizzle_orm_1.eq)(schema_1.groceryOrderItems.groceryOrderId, orderId));
+            await this.db.delete(schema_1.allocationAttempts).where((0, drizzle_orm_1.eq)(schema_1.allocationAttempts.groceryOrderId, orderId));
+        }
+        else {
+            await this.db.delete(schema_1.foodOrderItems).where((0, drizzle_orm_1.eq)(schema_1.foodOrderItems.foodOrderId, orderId));
+        }
+        await this.db
+            .delete(schema_1.foodOrderRatings)
+            .where(type === 'grocery' ? (0, drizzle_orm_1.eq)(schema_1.foodOrderRatings.groceryOrderId, orderId) : (0, drizzle_orm_1.eq)(schema_1.foodOrderRatings.foodOrderId, orderId));
+        await this.db
+            .delete(schema_1.settlements)
+            .where(type === 'grocery' ? (0, drizzle_orm_1.eq)(schema_1.settlements.groceryOrderId, orderId) : (0, drizzle_orm_1.eq)(schema_1.settlements.foodOrderId, orderId));
+        await this.db
+            .delete(schema_1.payments)
+            .where(type === 'grocery' ? (0, drizzle_orm_1.eq)(schema_1.payments.groceryOrderId, orderId) : (0, drizzle_orm_1.eq)(schema_1.payments.foodOrderId, orderId));
+        await this.db
+            .delete(schema_1.deliveryAssignments)
+            .where(type === 'grocery' ? (0, drizzle_orm_1.eq)(schema_1.deliveryAssignments.groceryOrderId, orderId) : (0, drizzle_orm_1.eq)(schema_1.deliveryAssignments.foodOrderId, orderId));
+        await this.db
+            .delete(schema_1.orderStatusHistory)
+            .where(type === 'grocery' ? (0, drizzle_orm_1.eq)(schema_1.orderStatusHistory.groceryOrderId, orderId) : (0, drizzle_orm_1.eq)(schema_1.orderStatusHistory.foodOrderId, orderId));
+        await this.db.delete(table).where((0, drizzle_orm_1.eq)(table.id, orderId));
+        return { success: true, id: orderId, type };
+    }
+    async deleteOrderById(adminUserId, orderId) {
+        const [grocery] = await this.db.select().from(schema_1.groceryOrders).where((0, drizzle_orm_1.eq)(schema_1.groceryOrders.id, orderId)).limit(1);
+        if (grocery) {
+            return this.deleteOrderByAdmin(adminUserId, 'grocery', orderId);
+        }
+        const [food] = await this.db.select().from(schema_1.foodOrders).where((0, drizzle_orm_1.eq)(schema_1.foodOrders.id, orderId)).limit(1);
+        if (food) {
+            return this.deleteOrderByAdmin(adminUserId, 'food', orderId);
+        }
+        throw new common_1.NotFoundException('Order not found');
+    }
 };
 exports.OrderService = OrderService;
 exports.OrderService = OrderService = __decorate([
@@ -1623,6 +1687,8 @@ exports.OrderService = OrderService = __decorate([
         coupon_service_1.CouponService,
         vendor_discounts_service_1.VendorDiscountsService,
         wallet_service_1.WalletService,
-        new_customer_delivery_service_1.NewCustomerDeliveryService])
+        new_customer_delivery_service_1.NewCustomerDeliveryService,
+        pricing_service_1.PricingService,
+        service_area_service_1.ServiceAreaService])
 ], OrderService);
 //# sourceMappingURL=order.service.js.map

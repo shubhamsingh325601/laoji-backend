@@ -10,6 +10,8 @@ import { NewCustomerDeliveryService } from '../revenue/new-customer-delivery.ser
 import { CouponService } from '../coupon/coupon.service';
 import { VendorDiscountsService } from '../vendor-discounts/vendor-discounts.service';
 import { WalletService } from '../wallet/wallet.service';
+import { PricingService } from '../revenue/pricing.service';
+import { ServiceAreaService } from '../service-area/service-area.service';
 import type { CreateGroceryOrderDto } from './dto/create-grocery-order.dto';
 import type { CreateFoodOrderDto } from './dto/create-food-order.dto';
 import type { AdvanceStatusDto, CorrectStatusDto } from './dto/advance-status.dto';
@@ -26,7 +28,9 @@ export declare class OrderService {
     private readonly vendorDiscounts;
     private readonly wallet;
     private readonly newCustomerDelivery;
-    constructor(db: Db, allocation: AllocationService, catalog: CatalogService, delivery: DeliveryService, payments: PaymentService, notifications: NotificationService, revenueConfig: RevenueConfigService, coupons: CouponService, vendorDiscounts: VendorDiscountsService, wallet: WalletService, newCustomerDelivery: NewCustomerDeliveryService);
+    private readonly pricing;
+    private readonly serviceAreas;
+    constructor(db: Db, allocation: AllocationService, catalog: CatalogService, delivery: DeliveryService, payments: PaymentService, notifications: NotificationService, revenueConfig: RevenueConfigService, coupons: CouponService, vendorDiscounts: VendorDiscountsService, wallet: WalletService, newCustomerDelivery: NewCustomerDeliveryService, pricing: PricingService, serviceAreas: ServiceAreaService);
     private orderCode;
     private priceGroceryCart;
     private priceTotals;
@@ -51,6 +55,7 @@ export declare class OrderService {
             message: string;
             autoApplied: boolean;
             details: {
+                id: string;
                 code: string;
                 discountType: string;
                 discountValue: number;
@@ -60,6 +65,8 @@ export declare class OrderService {
                 isFirstOrderOnly: boolean;
                 firstNOrders: number | null;
                 vendorId: string | null;
+                customerId: string | null;
+                sourceOrderId: string | null;
                 showInApp: boolean;
                 startsAt: Date | null;
                 expiresAt: Date | null;
@@ -85,6 +92,7 @@ export declare class OrderService {
             message: string;
             autoApplied: boolean;
             details: {
+                id: string;
                 code: string;
                 discountType: string;
                 discountValue: number;
@@ -94,6 +102,8 @@ export declare class OrderService {
                 isFirstOrderOnly: boolean;
                 firstNOrders: number | null;
                 vendorId: string | null;
+                customerId: string | null;
+                sourceOrderId: string | null;
                 showInApp: boolean;
                 startsAt: Date | null;
                 expiresAt: Date | null;
@@ -2800,4 +2810,14 @@ export declare class OrderService {
     }>;
     private vendorUserIdForOrder;
     private recordPendingAffiliateCommission;
+    deleteOrderByAdmin(adminUserId: string, type: 'grocery' | 'food', orderId: string): Promise<{
+        success: boolean;
+        id: string;
+        type: "grocery" | "food";
+    }>;
+    deleteOrderById(adminUserId: string, orderId: string): Promise<{
+        success: boolean;
+        id: string;
+        type: "grocery" | "food";
+    }>;
 }

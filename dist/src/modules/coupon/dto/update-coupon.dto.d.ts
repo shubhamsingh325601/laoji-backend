@@ -9,6 +9,9 @@ export declare class UpdateCouponDto {
     firstNOrders?: number | null;
     isActive?: boolean;
     vendorId?: string | null;
+    customerId?: string | null;
+    sourceOrderId?: string | null;
+    validityDays?: number | null;
     beneficiaryUserId?: string | null;
     showInApp?: boolean;
     affiliateCommissionType?: 'percentage' | 'flat' | 'order_percentage' | null;

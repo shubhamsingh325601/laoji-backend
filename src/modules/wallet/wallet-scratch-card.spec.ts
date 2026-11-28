@@ -48,8 +48,17 @@ describe('WalletService scratch cards', () => {
 
   const setup = (won: unknown[], existing: unknown[]) => {
     const made = makeTx(won, existing);
-    db = { transaction: jest.fn().mockImplementation((fn: any) => fn(made.tx)) };
+    db = {
+      transaction: jest.fn().mockImplementation((fn: any) => fn(made.tx)),
+      update: jest.fn().mockReturnValue({ set: () => ({ where: () => ({ returning: () => Promise.resolve([]) }) }) }),
+      select: jest.fn().mockImplementation(() => ({
+        from: () => ({ where: () => ({ limit: () => Promise.resolve(existing.length ? existing : won) }) }),
+      })),
+    };
     service = new WalletService(db, { notifyPush: jest.fn() } as any);
+    jest.spyOn(service, 'expireOldScratchCards').mockResolvedValue(0);
+    jest.spyOn(service, 'walletAmountExpiryDays').mockResolvedValue(30);
+    jest.spyOn(service, 'scratchCardExpiryDays').mockResolvedValue(15);
     jest.spyOn(service, 'getOrCreateWallet').mockResolvedValue({ id: 'wallet-1' } as any);
     jest
       .spyOn(service, 'getWalletSummary')
@@ -87,7 +96,18 @@ describe('WalletService scratch cards', () => {
         }),
         insert: () => ({ values: () => Promise.resolve() }),
       };
-      const local = new WalletService({ transaction: (fn: any) => fn(tx) } as any, {} as any);
+      const local = new WalletService(
+        {
+          transaction: (fn: any) => fn(tx),
+          select: () => ({
+            from: () => ({ where: () => ({ limit: () => Promise.resolve([card({ amount: rolled })]) }) }),
+          }),
+        } as any,
+        {} as any,
+      );
+      jest.spyOn(local, 'expireOldScratchCards').mockResolvedValue(0);
+      jest.spyOn(local, 'walletAmountExpiryDays').mockResolvedValue(30);
+      jest.spyOn(local, 'scratchCardExpiryDays').mockResolvedValue(15);
       jest.spyOn(local, 'getOrCreateWallet').mockResolvedValue({ id: 'w' } as any);
       jest.spyOn(local, 'getWalletSummary').mockResolvedValue({ wallet: { balance: 0 } } as any);
       await local.scratchCard('user-1', 'card-1');

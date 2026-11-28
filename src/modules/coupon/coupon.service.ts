@@ -1,8 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { aliasedTable, and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../../config/database.module';
 import { DRIZZLE } from '../../config/database.module';
-import { coupons, foodOrders, groceryOrders, users } from '../../../drizzle/schema';
+import { coupons, foodOrders, groceryOrders, users, vendors } from '../../../drizzle/schema';
 import { CORE_DELIVERY_RADIUS_KM } from '../catalog/catalog.types';
 import type { CreateCouponDto } from './dto/create-coupon.dto';
 import type { UpdateCouponDto } from './dto/update-coupon.dto';
@@ -22,6 +22,7 @@ const COUNTED_PAYMENT_STATUSES = ['paid', 'pending_cod', 'collected'];
 
 function toPublicCoupon(c: CouponRow) {
   return {
+    id: c.id,
     code: c.code,
     discountType: c.discountType,
     discountValue: c.discountValue,
@@ -31,6 +32,8 @@ function toPublicCoupon(c: CouponRow) {
     isFirstOrderOnly: c.isFirstOrderOnly,
     firstNOrders: firstNOrdersOf(c),
     vendorId: c.vendorId,
+    customerId: c.customerId,
+    sourceOrderId: c.sourceOrderId,
     showInApp: c.showInApp,
     startsAt: c.startsAt,
     expiresAt: c.expiresAt,
@@ -50,6 +53,8 @@ export class CouponService implements OnModuleInit {
     try {
       await this.db.execute(sql`
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "vendor_id" uuid;
+        ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "customer_id" uuid;
+        ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "source_order_id" uuid;
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "beneficiary_user_id" uuid;
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "show_in_app" boolean NOT NULL DEFAULT false;
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "affiliate_commission_type" varchar(20);
@@ -76,6 +81,9 @@ export class CouponService implements OnModuleInit {
   }
 
   async listAllForAdmin() {
+    const customerUser = aliasedTable(users, 'customer_user');
+    const beneficiaryUser = aliasedTable(users, 'beneficiary_user');
+
     const rows = await this.db
       .select({
         id: coupons.id,
@@ -89,6 +97,8 @@ export class CouponService implements OnModuleInit {
         firstNOrders: coupons.firstNOrders,
         isActive: coupons.isActive,
         vendorId: coupons.vendorId,
+        customerId: coupons.customerId,
+        sourceOrderId: coupons.sourceOrderId,
         beneficiaryUserId: coupons.beneficiaryUserId,
         showInApp: coupons.showInApp,
         affiliateCommissionType: coupons.affiliateCommissionType,
@@ -99,29 +109,43 @@ export class CouponService implements OnModuleInit {
         startsAt: coupons.startsAt,
         expiresAt: coupons.expiresAt,
         createdAt: coupons.createdAt,
-        beneficiaryName: users.name,
-        beneficiaryPhone: users.phone,
-        beneficiaryRole: users.role,
+        customerName: customerUser.name,
+        customerPhone: customerUser.phone,
+        customerEmail: customerUser.email,
+        vendorBusinessName: vendors.businessName,
+        vendorOwnerName: vendors.ownerName,
+        beneficiaryName: beneficiaryUser.name,
+        beneficiaryPhone: beneficiaryUser.phone,
+        beneficiaryRole: beneficiaryUser.role,
       })
       .from(coupons)
-      .leftJoin(users, eq(coupons.beneficiaryUserId, users.id))
+      .leftJoin(vendors, eq(coupons.vendorId, vendors.id))
+      .leftJoin(customerUser, eq(coupons.customerId, customerUser.id))
+      .leftJoin(beneficiaryUser, eq(coupons.beneficiaryUserId, beneficiaryUser.id))
       .orderBy(desc(coupons.createdAt));
     return rows;
   }
 
   /**
    * Only return coupons that are active AND marked as showInApp=true.
-   * Creator/Vendor affiliate coupons (showInApp=false) are hidden and must be given manually.
+   * If customerId is provided, returns public coupons + coupons assigned to that customer.
+   * If vendorId is provided, matches global coupons + coupons for that specific vendor.
    */
-  async listActive(vendorId?: string) {
-    const condition = vendorId
-      ? and(
-          eq(coupons.isActive, true),
-          eq(coupons.showInApp, true),
-          eq(coupons.discountType, 'free_delivery'),
-          or(isNull(coupons.vendorId), eq(coupons.vendorId, vendorId)),
-        )
-      : and(eq(coupons.isActive, true), eq(coupons.showInApp, true), eq(coupons.discountType, 'free_delivery'));
+  async listActive(vendorId?: string, customerId?: string) {
+    const vendorCondition = vendorId
+      ? or(isNull(coupons.vendorId), eq(coupons.vendorId, vendorId))
+      : isNull(coupons.vendorId);
+
+    const customerCondition = customerId
+      ? or(isNull(coupons.customerId), eq(coupons.customerId, customerId))
+      : isNull(coupons.customerId);
+
+    const condition = and(
+      eq(coupons.isActive, true),
+      eq(coupons.showInApp, true),
+      vendorCondition,
+      customerCondition,
+    );
 
     const rows = await this.db
       .select()
@@ -137,10 +161,10 @@ export class CouponService implements OnModuleInit {
       return true;
     });
 
-    // Limit to 3 coupons
-    const limited = active.slice(0, 3);
+    // Return active coupons (allow up to 20 so customers see their rewards + platform coupons)
+    const limited = active.slice(0, 20);
 
-    return limited.map((c) => ({ id: c.id, ...toPublicCoupon(c) }));
+    return limited.map(toPublicCoupon);
   }
 
   async create(dto: CreateCouponDto) {
@@ -152,6 +176,13 @@ export class CouponService implements OnModuleInit {
     const [existing] = await this.db.select().from(coupons).where(eq(coupons.code, cleanCode));
     if (existing) {
       throw new BadRequestException(`Coupon with code ${cleanCode} already exists`);
+    }
+
+    let calculatedExpiresAt: Date | null = null;
+    if (dto.expiresAt) {
+      calculatedExpiresAt = new Date(dto.expiresAt);
+    } else if (dto.validityDays && dto.validityDays > 0) {
+      calculatedExpiresAt = new Date(Date.now() + dto.validityDays * 86400000);
     }
 
     const [created] = await this.db
@@ -167,6 +198,8 @@ export class CouponService implements OnModuleInit {
         firstNOrders: dto.firstNOrders ?? null,
         isActive: dto.isActive ?? true,
         vendorId: dto.vendorId ?? null,
+        customerId: dto.customerId ?? null,
+        sourceOrderId: dto.sourceOrderId ?? null,
         beneficiaryUserId: dto.beneficiaryUserId ?? null,
         showInApp: dto.showInApp ?? false,
         affiliateCommissionType: dto.affiliateCommissionType ?? null,
@@ -174,7 +207,7 @@ export class CouponService implements OnModuleInit {
         maxUsesPerUser: dto.maxUsesPerUser ?? null,
         maxTotalUses: dto.maxTotalUses ?? null,
         startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+        expiresAt: calculatedExpiresAt,
       })
       .returning();
 
@@ -198,6 +231,8 @@ export class CouponService implements OnModuleInit {
     if (dto.firstNOrders !== undefined) updates.firstNOrders = dto.firstNOrders;
     if (dto.isActive !== undefined) updates.isActive = dto.isActive;
     if (dto.vendorId !== undefined) updates.vendorId = dto.vendorId;
+    if (dto.customerId !== undefined) updates.customerId = dto.customerId;
+    if (dto.sourceOrderId !== undefined) updates.sourceOrderId = dto.sourceOrderId;
     if (dto.beneficiaryUserId !== undefined) updates.beneficiaryUserId = dto.beneficiaryUserId;
     if (dto.showInApp !== undefined) updates.showInApp = dto.showInApp;
     if (dto.affiliateCommissionType !== undefined) updates.affiliateCommissionType = dto.affiliateCommissionType;
@@ -205,7 +240,11 @@ export class CouponService implements OnModuleInit {
     if (dto.maxUsesPerUser !== undefined) updates.maxUsesPerUser = dto.maxUsesPerUser;
     if (dto.maxTotalUses !== undefined) updates.maxTotalUses = dto.maxTotalUses;
     if (dto.startsAt !== undefined) updates.startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
-    if (dto.expiresAt !== undefined) updates.expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    if (dto.validityDays !== undefined) {
+      updates.expiresAt = dto.validityDays ? new Date(Date.now() + dto.validityDays * 86400000) : null;
+    } else if (dto.expiresAt !== undefined) {
+      updates.expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    }
 
     const [updated] = await this.db
       .update(coupons)
@@ -311,6 +350,15 @@ export class CouponService implements OnModuleInit {
 
     if (coupon.vendorId && coupon.vendorId !== ctx.vendorId) {
       return { valid: false, message: 'Coupon is not valid for this vendor', discount: 0 };
+    }
+
+    if (coupon.customerId) {
+      if (!ctx.userId) {
+        return { valid: false, message: 'Please log in to use this coupon', discount: 0 };
+      }
+      if (coupon.customerId !== ctx.userId) {
+        return { valid: false, message: 'This coupon is valid only for a specific customer', discount: 0 };
+      }
     }
 
     if (ctx.subtotal < coupon.minOrderValue) {

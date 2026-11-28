@@ -11,6 +11,7 @@ export interface CouponEvaluation {
     coupon?: ReturnType<typeof toPublicCoupon>;
 }
 declare function toPublicCoupon(c: CouponRow): {
+    id: string;
     code: string;
     discountType: string;
     discountValue: number;
@@ -20,6 +21,8 @@ declare function toPublicCoupon(c: CouponRow): {
     isFirstOrderOnly: boolean;
     firstNOrders: number | null;
     vendorId: string | null;
+    customerId: string | null;
+    sourceOrderId: string | null;
     showInApp: boolean;
     startsAt: Date | null;
     expiresAt: Date | null;
@@ -40,6 +43,8 @@ export declare class CouponService implements OnModuleInit {
         firstNOrders: number | null;
         isActive: boolean;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         beneficiaryUserId: string | null;
         showInApp: boolean;
         affiliateCommissionType: string | null;
@@ -50,11 +55,17 @@ export declare class CouponService implements OnModuleInit {
         startsAt: Date | null;
         expiresAt: Date | null;
         createdAt: Date;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
+        vendorBusinessName: string | null;
+        vendorOwnerName: string | null;
         beneficiaryName: string | null;
         beneficiaryPhone: string | null;
         beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | null;
     }[]>;
-    listActive(vendorId?: string): Promise<{
+    listActive(vendorId?: string, customerId?: string): Promise<{
+        id: string;
         code: string;
         discountType: string;
         discountValue: number;
@@ -64,26 +75,29 @@ export declare class CouponService implements OnModuleInit {
         isFirstOrderOnly: boolean;
         firstNOrders: number | null;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         showInApp: boolean;
         startsAt: Date | null;
         expiresAt: Date | null;
-        id: string;
     }[]>;
     create(dto: CreateCouponDto): Promise<{
-        showInApp: boolean;
-        minOrderValue: number;
         id: string;
         createdAt: Date;
+        expiresAt: Date | null;
+        showInApp: boolean;
         description: string | null;
         vendorId: string | null;
+        customerId: string | null;
+        minOrderValue: number;
+        isActive: boolean;
+        code: string;
         discountType: string;
         discountValue: number;
         maxDiscount: number | null;
-        isActive: boolean;
-        expiresAt: Date | null;
-        code: string;
         isFirstOrderOnly: boolean;
         firstNOrders: number | null;
+        sourceOrderId: string | null;
         beneficiaryUserId: string | null;
         affiliateCommissionType: string | null;
         affiliateCommissionValue: number | null;
@@ -104,6 +118,8 @@ export declare class CouponService implements OnModuleInit {
         firstNOrders: number | null;
         isActive: boolean;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         beneficiaryUserId: string | null;
         showInApp: boolean;
         affiliateCommissionType: string | null;

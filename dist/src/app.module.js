@@ -29,6 +29,8 @@ const dashboard_module_1 = require("./modules/dashboard/dashboard.module");
 const area_manager_module_1 = require("./modules/area-manager/area-manager.module");
 const coupon_module_1 = require("./modules/coupon/coupon.module");
 const banner_module_1 = require("./modules/banner/banner.module");
+const service_area_module_1 = require("./modules/service-area/service-area.module");
+const splash_module_1 = require("./modules/splash/splash.module");
 const home_tab_module_1 = require("./modules/home-tab/home-tab.module");
 const vendor_discounts_module_1 = require("./modules/vendor-discounts/vendor-discounts.module");
 const wallet_module_1 = require("./modules/wallet/wallet.module");
@@ -76,6 +78,8 @@ exports.AppModule = AppModule = __decorate([
             area_manager_module_1.AreaManagerModule,
             coupon_module_1.CouponModule,
             banner_module_1.BannerModule,
+            service_area_module_1.ServiceAreaModule,
+            splash_module_1.SplashModule,
             home_tab_module_1.HomeTabModule,
             vendor_discounts_module_1.VendorDiscountsModule,
             wallet_module_1.WalletModule,

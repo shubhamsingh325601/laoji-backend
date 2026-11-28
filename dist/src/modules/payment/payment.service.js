@@ -221,7 +221,20 @@ let PaymentService = class PaymentService {
         if (payment.provider === 'cod') {
             throw new common_1.BadRequestException('This order is cash on delivery — nothing to confirm online');
         }
+        if (payment.status === 'paid') {
+            return payment;
+        }
         if (payment.status !== 'pending') {
+            if (payment.status === 'failed') {
+                const [updated] = await this.db
+                    .update(schema_1.payments)
+                    .set({ status: 'paid', updatedAt: new Date() })
+                    .where((0, drizzle_orm_1.eq)(schema_1.payments.id, payment.id))
+                    .returning();
+                await this.setOrderPaymentStatus(type, orderId, 'paid', 'upi');
+                this.paymentSatisfied$.next({ type, orderId });
+                return updated;
+            }
             throw new common_1.BadRequestException(`Payment is already "${payment.status}" — nothing to confirm`);
         }
         const [updated] = await this.db
@@ -325,11 +338,22 @@ let PaymentService = class PaymentService {
         const rows = await this.db.select().from(schema_1.payments).where((0, drizzle_orm_1.eq)(schema_1.payments.status, 'pending'));
         return this.enrichForAdmin(rows);
     }
+    async listFailedForAdmin() {
+        const rows = await this.db
+            .select()
+            .from(schema_1.payments)
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.payments.status, 'failed'), (0, drizzle_orm_1.eq)(schema_1.payments.provider, 'upi_deeplink')))
+            .orderBy((0, drizzle_orm_1.desc)(schema_1.payments.createdAt))
+            .limit(50);
+        return this.enrichForAdmin(rows);
+    }
     async reconcile(paymentId, adminUserId, status) {
         const [payment] = await this.db.select().from(schema_1.payments).where((0, drizzle_orm_1.eq)(schema_1.payments.id, paymentId)).limit(1);
         if (!payment)
             throw new common_1.NotFoundException('Payment not found');
-        if (payment.status !== 'pending') {
+        if (payment.status === status)
+            return payment;
+        if (payment.status !== 'pending' && payment.status !== 'failed') {
             throw new common_1.BadRequestException(`Payment is already "${payment.status}" — nothing to reconcile`);
         }
         const [updated] = await this.db
@@ -374,6 +398,12 @@ let PaymentService = class PaymentService {
         const type = payment.groceryOrderId ? 'grocery' : 'food';
         await this.setOrderPaymentStatus(type, (payment.groceryOrderId ?? payment.foodOrderId), 'refunded');
         return updated;
+    }
+    async buildTestLink(amount) {
+        const ref = `TEST${Date.now()}`;
+        const upiDeepLink = await this.upi.buildLink(ref, amount, `Laoji test ${ref.slice(-6)}`);
+        const { upiId, payeeName } = await this.getPaymentSettings();
+        return { upiDeepLink, amount, upiId, payeeName };
     }
     async getPaymentSettings() {
         let upiId = this.config.get('UPI_VPA') || '8005949152-3@ybl';

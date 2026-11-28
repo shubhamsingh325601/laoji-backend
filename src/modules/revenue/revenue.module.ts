@@ -11,9 +11,10 @@ import { VendorSettlementController } from './vendor-settlement.controller';
 import { PartnerSettlementController } from './partner-settlement.controller';
 import { WalletModule } from '../wallet/wallet.module';
 import { NotificationModule } from '../notification/notification.module';
+import { CouponModule } from '../coupon/coupon.module';
 
 @Module({
-  imports: [WalletModule, NotificationModule],
+  imports: [WalletModule, NotificationModule, CouponModule],
   controllers: [
     AdminRevenueController,
     AdminWithdrawalController,

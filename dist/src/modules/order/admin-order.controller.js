@@ -68,6 +68,12 @@ let AdminOrderController = class AdminOrderController {
     changeVendor(user, type, id, dto) {
         return this.orders.changeOrderVendor(user.sub, type, id, dto);
     }
+    deleteOrder(user, type, id) {
+        return this.orders.deleteOrderByAdmin(user.sub, type, id);
+    }
+    deleteOrderWithoutType(user, id) {
+        return this.orders.deleteOrderById(user.sub, id);
+    }
 };
 exports.AdminOrderController = AdminOrderController;
 __decorate([
@@ -167,6 +173,23 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, String, change_order_vendor_dto_1.ChangeOrderVendorDto]),
     __metadata("design:returntype", void 0)
 ], AdminOrderController.prototype, "changeVendor", null);
+__decorate([
+    (0, common_1.Delete)(':type/:id'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Param)('type')),
+    __param(2, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String]),
+    __metadata("design:returntype", void 0)
+], AdminOrderController.prototype, "deleteOrder", null);
+__decorate([
+    (0, common_1.Delete)(':id'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], AdminOrderController.prototype, "deleteOrderWithoutType", null);
 exports.AdminOrderController = AdminOrderController = __decorate([
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_decorator_1.Roles)('admin'),

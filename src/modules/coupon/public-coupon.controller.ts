@@ -14,16 +14,16 @@ export class PublicCouponController {
     private readonly config: ConfigService,
   ) {}
 
-  @UseInterceptors(ResponseCacheInterceptor)
   @Get('active')
-  listActive(@Query('vendorId') vendorId?: string) {
-    return this.couponService.listActive(vendorId);
+  async listActive(@Query('vendorId') vendorId?: string, @Req() req?: Request) {
+    const userId = req ? await this.userIdFrom(req) : undefined;
+    return this.couponService.listActive(vendorId, userId);
   }
 
-  @UseInterceptors(ResponseCacheInterceptor)
   @Get()
-  listCoupons(@Query('vendorId') vendorId?: string) {
-    return this.couponService.listActive(vendorId);
+  async listCoupons(@Query('vendorId') vendorId?: string, @Req() req?: Request) {
+    const userId = req ? await this.userIdFrom(req) : undefined;
+    return this.couponService.listActive(vendorId, userId);
   }
 
   // Open to guests. "First N orders" is only checked for a caller with a
