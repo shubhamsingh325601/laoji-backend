@@ -722,4 +722,48 @@ describe('Admin Order Actions (Accept & Restore)', () => {
       ).rejects.toThrow('Order not found');
     });
   });
+
+  describe('Admin Order Payment Breakdown', () => {
+    it('returns paymentBreakdown with wallet, upi, and cod amounts for grocery order', async () => {
+      const order = {
+        ...mockGroceryOrder,
+        status: 'placed',
+        paymentStatus: 'paid',
+        paymentMethod: 'upi',
+        total: 200,
+        walletAmount: 50,
+      };
+      setupMockDb({ order });
+
+      const result = await orderService.getOrderTimelineForAdmin('grocery', groceryOrderId);
+      expect(result).toBeDefined();
+      expect(result.paymentBreakdown).toBeDefined();
+      expect(result.paymentBreakdown.total).toBe(200);
+      expect(result.paymentBreakdown.walletAmount).toBe(50);
+      expect(result.paymentBreakdown.upiAmount).toBe(150);
+      expect(result.paymentBreakdown.codAmount).toBe(0);
+      expect(result.paymentBreakdown.isSplitPayment).toBe(true);
+    });
+
+    it('returns paymentBreakdown with cod amount for cash on delivery order', async () => {
+      const order = {
+        ...mockFoodOrder,
+        status: 'placed',
+        paymentStatus: 'pending_cod',
+        paymentMethod: 'cod',
+        total: 250,
+        walletAmount: 70,
+      };
+      setupMockDb({ order });
+
+      const result = await orderService.getOrderTimelineForAdmin('food', foodOrderId);
+      expect(result).toBeDefined();
+      expect(result.paymentBreakdown).toBeDefined();
+      expect(result.paymentBreakdown.total).toBe(250);
+      expect(result.paymentBreakdown.walletAmount).toBe(70);
+      expect(result.paymentBreakdown.codAmount).toBe(180);
+      expect(result.paymentBreakdown.upiAmount).toBe(0);
+      expect(result.paymentBreakdown.isSplitPayment).toBe(true);
+    });
+  });
 });

@@ -655,6 +655,39 @@ export class OrderService {
     const vendorSummary = vendorRow
       ? { id: vendorRow.id, name: vendorRow.businessName, phone: vendorRow.phone || '' }
       : null;
+
+    const paymentRecords = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.groceryOrderId, id))
+      .orderBy(desc(payments.createdAt));
+
+    let walletAmount = Number(order.walletAmount || 0);
+    const total = Number(order.total || 0);
+    const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+    const latestP = paymentRecords[0];
+
+    let codAmount = 0;
+    let upiAmount = 0;
+
+    if (order.paymentMethod === 'wallet' || (walletAmount >= total && total > 0)) {
+      walletAmount = total;
+    } else if (order.paymentMethod === 'cod' || latestP?.provider === 'cod' || order.paymentStatus === 'pending_cod' || order.paymentStatus === 'collected') {
+      codAmount = latestP ? latestP.amount : remaining;
+    } else {
+      upiAmount = latestP ? latestP.amount : remaining;
+    }
+
+    const paymentBreakdown = {
+      total,
+      walletAmount,
+      upiAmount,
+      codAmount,
+      paymentMethod: order.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+      paymentStatus: order.paymentStatus,
+      isSplitPayment: walletAmount > 0 && (upiAmount > 0 || codAmount > 0),
+    };
+
     return this.withOtpVisibility(
       {
         ...order,
@@ -666,6 +699,8 @@ export class OrderService {
         vendorName: vendorSummary?.name || '',
         vendorPhone: vendorSummary?.phone || '',
         myRating: rating ?? null,
+        payments: paymentRecords,
+        paymentBreakdown,
       },
       requester,
     );
@@ -714,6 +749,39 @@ export class OrderService {
     const vendorSummary = restaurantRow
       ? { id: restaurantRow.id, name: restaurantRow.name, vendorId: restaurantRow.vendorId, phone: restaurantRow.phone || '' }
       : null;
+
+    const paymentRecords = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.foodOrderId, id))
+      .orderBy(desc(payments.createdAt));
+
+    let walletAmount = Number(order.walletAmount || 0);
+    const total = Number(order.total || 0);
+    const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+    const latestP = paymentRecords[0];
+
+    let codAmount = 0;
+    let upiAmount = 0;
+
+    if (order.paymentMethod === 'wallet' || (walletAmount >= total && total > 0)) {
+      walletAmount = total;
+    } else if (order.paymentMethod === 'cod' || latestP?.provider === 'cod' || order.paymentStatus === 'pending_cod' || order.paymentStatus === 'collected') {
+      codAmount = latestP ? latestP.amount : remaining;
+    } else {
+      upiAmount = latestP ? latestP.amount : remaining;
+    }
+
+    const paymentBreakdown = {
+      total,
+      walletAmount,
+      upiAmount,
+      codAmount,
+      paymentMethod: order.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+      paymentStatus: order.paymentStatus,
+      isSplitPayment: walletAmount > 0 && (upiAmount > 0 || codAmount > 0),
+    };
+
     return this.withOtpVisibility(
       {
         ...order,
@@ -725,6 +793,8 @@ export class OrderService {
         vendorName: vendorSummary?.name || '',
         vendorPhone: vendorSummary?.phone || '',
         myRating: rating ?? null,
+        payments: paymentRecords,
+        paymentBreakdown,
       },
       requester,
     );
@@ -1434,6 +1504,25 @@ export class OrderService {
       const { deliveryOtp: _otp, ...rest } = o;
       const cust = customerMap.get(o.customerId);
       const vend = vendorMap.get(o.vendorId);
+      let walletAmount = Number(o.walletAmount || 0);
+      const total = Number(o.total || 0);
+      const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+      const isCod = o.paymentMethod === 'cod' || o.paymentStatus === 'pending_cod' || o.paymentStatus === 'collected';
+      const isWalletOnly = o.paymentMethod === 'wallet' || (walletAmount >= total && total > 0);
+      if (isWalletOnly) walletAmount = total;
+      const codAmount = isWalletOnly ? 0 : isCod ? remaining : 0;
+      const upiAmount = isWalletOnly || isCod ? 0 : remaining;
+      const isSplitPayment = walletAmount > 0 && (upiAmount > 0 || codAmount > 0);
+      const paymentBreakdown = {
+        total,
+        walletAmount,
+        upiAmount,
+        codAmount,
+        paymentMethod: o.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+        paymentStatus: o.paymentStatus,
+        isSplitPayment,
+      };
+
       return {
         ...rest,
         type: 'grocery' as const,
@@ -1443,6 +1532,11 @@ export class OrderService {
         vendorPhone: vend?.phone || '',
         paymentProvider: o.paymentMethod || undefined,
         placedAt: o.createdAt,
+        walletAmount,
+        codAmount,
+        upiAmount,
+        isSplitPayment,
+        paymentBreakdown,
       };
     });
 
@@ -1450,6 +1544,25 @@ export class OrderService {
       const { deliveryOtp: _otp, ...rest } = o;
       const cust = customerMap.get(o.customerId);
       const restSummary = restaurantMap.get(o.restaurantId);
+      let walletAmount = Number(o.walletAmount || 0);
+      const total = Number(o.total || 0);
+      const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+      const isCod = o.paymentMethod === 'cod' || o.paymentStatus === 'pending_cod' || o.paymentStatus === 'collected';
+      const isWalletOnly = o.paymentMethod === 'wallet' || (walletAmount >= total && total > 0);
+      if (isWalletOnly) walletAmount = total;
+      const codAmount = isWalletOnly ? 0 : isCod ? remaining : 0;
+      const upiAmount = isWalletOnly || isCod ? 0 : remaining;
+      const isSplitPayment = walletAmount > 0 && (upiAmount > 0 || codAmount > 0);
+      const paymentBreakdown = {
+        total,
+        walletAmount,
+        upiAmount,
+        codAmount,
+        paymentMethod: o.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+        paymentStatus: o.paymentStatus,
+        isSplitPayment,
+      };
+
       return {
         ...rest,
         type: 'food' as const,
@@ -1459,6 +1572,11 @@ export class OrderService {
         vendorPhone: restSummary?.phone || '',
         paymentProvider: o.paymentMethod || undefined,
         placedAt: o.createdAt,
+        walletAmount,
+        codAmount,
+        upiAmount,
+        isSplitPayment,
+        paymentBreakdown,
       };
     });
 
