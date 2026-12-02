@@ -35,7 +35,7 @@ export declare class UploadsService {
     listMyKycDocuments(userId: string): Promise<{
         id: string;
         userId: string;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         docType: string;
         secureUrl: string;
         publicId: string;
@@ -48,7 +48,7 @@ export declare class UploadsService {
     listAllKycDocuments(status?: 'pending' | 'verified' | 'rejected'): Promise<{
         id: string;
         userId: string;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         docType: string;
         secureUrl: string;
         publicId: string;
@@ -62,7 +62,7 @@ export declare class UploadsService {
         document: {
             id: string;
             userId: string;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             docType: string;
             secureUrl: string;
             publicId: string;

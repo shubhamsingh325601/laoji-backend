@@ -18,6 +18,14 @@ export class UpdateAreaManagerDto {
   pincode?: string;
 
   @IsOptional()
+  @IsString()
+  password?: string;
+
+  @IsOptional()
+  @IsString()
+  serviceAreaId?: string;
+
+  @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 }

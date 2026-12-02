@@ -9,6 +9,7 @@ exports.userRoleEnum = (0, pg_core_1.pgEnum)('user_role', [
     'vendor',
     'delivery_partner',
     'admin',
+    'area_manager',
 ]);
 exports.userStatusEnum = (0, pg_core_1.pgEnum)('user_status', ['active', 'suspended']);
 exports.users = (0, pg_core_1.pgTable)('users', {
@@ -623,6 +624,8 @@ exports.areaManagers = (0, pg_core_1.pgTable)('area_managers', {
     email: (0, pg_core_1.varchar)('email', { length: 255 }).notNull().unique(),
     phone: (0, pg_core_1.varchar)('phone', { length: 20 }).notNull(),
     pincode: (0, pg_core_1.varchar)('pincode', { length: 20 }).notNull().default('325601'),
+    passwordHash: (0, pg_core_1.text)('password_hash'),
+    serviceAreaId: (0, pg_core_1.uuid)('service_area_id'),
     isActive: (0, pg_core_1.boolean)('is_active').notNull().default(true),
     createdAt: (0, pg_core_1.timestamp)('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: (0, pg_core_1.timestamp)('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -659,6 +662,8 @@ exports.banners = (0, pg_core_1.pgTable)('banners', {
     imageUrl: (0, pg_core_1.text)('image_url').notNull(),
     link: (0, pg_core_1.text)('link'),
     placement: (0, pg_core_1.varchar)('placement', { length: 20 }).notNull().default('home'),
+    serviceAreaId: (0, pg_core_1.uuid)('service_area_id'),
+    pincode: (0, pg_core_1.varchar)('pincode', { length: 20 }),
     sortOrder: (0, pg_core_1.integer)('sort_order').notNull().default(0),
     isActive: (0, pg_core_1.boolean)('is_active').notNull().default(true),
     startsAt: (0, pg_core_1.timestamp)('starts_at', { withTimezone: true }),

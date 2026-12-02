@@ -17,6 +17,14 @@ export class CreateAreaManagerDto {
   @IsOptional()
   pincode?: string;
 
+  @IsString()
+  @IsOptional()
+  password?: string;
+
+  @IsString()
+  @IsOptional()
+  serviceAreaId?: string;
+
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;

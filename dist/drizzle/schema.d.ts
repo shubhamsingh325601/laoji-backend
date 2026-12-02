@@ -1,4 +1,4 @@
-export declare const userRoleEnum: import("drizzle-orm/pg-core").PgEnum<["customer", "vendor", "delivery_partner", "admin"]>;
+export declare const userRoleEnum: import("drizzle-orm/pg-core").PgEnum<["customer", "vendor", "delivery_partner", "admin", "area_manager"]>;
 export declare const userStatusEnum: import("drizzle-orm/pg-core").PgEnum<["active", "suspended"]>;
 export declare const users: import("drizzle-orm/pg-core").PgTableWithColumns<{
     name: "users";
@@ -81,14 +81,14 @@ export declare const users: import("drizzle-orm/pg-core").PgTableWithColumns<{
             tableName: "users";
             dataType: "string";
             columnType: "PgEnumColumn";
-            data: "customer" | "vendor" | "delivery_partner" | "admin";
+            data: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             driverParam: string;
             notNull: true;
             hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
-            enumValues: ["customer", "vendor", "delivery_partner", "admin"];
+            enumValues: ["customer", "vendor", "delivery_partner", "admin", "area_manager"];
             baseColumn: never;
             identity: undefined;
             generated: undefined;
@@ -755,14 +755,14 @@ export declare const kycDocuments: import("drizzle-orm/pg-core").PgTableWithColu
             tableName: "kyc_documents";
             dataType: "string";
             columnType: "PgEnumColumn";
-            data: "customer" | "vendor" | "delivery_partner" | "admin";
+            data: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             driverParam: string;
             notNull: true;
             hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
-            enumValues: ["customer", "vendor", "delivery_partner", "admin"];
+            enumValues: ["customer", "vendor", "delivery_partner", "admin", "area_manager"];
             baseColumn: never;
             identity: undefined;
             generated: undefined;
@@ -6769,6 +6769,40 @@ export declare const areaManagers: import("drizzle-orm/pg-core").PgTableWithColu
         }, {}, {
             length: 20;
         }>;
+        passwordHash: import("drizzle-orm/pg-core").PgColumn<{
+            name: "password_hash";
+            tableName: "area_managers";
+            dataType: "string";
+            columnType: "PgText";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        serviceAreaId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "service_area_id";
+            tableName: "area_managers";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         isActive: import("drizzle-orm/pg-core").PgColumn<{
             name: "is_active";
             tableName: "area_managers";
@@ -7327,6 +7361,42 @@ export declare const banners: import("drizzle-orm/pg-core").PgTableWithColumns<{
             driverParam: string;
             notNull: true;
             hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
+        serviceAreaId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "service_area_id";
+            tableName: "banners";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        pincode: import("drizzle-orm/pg-core").PgColumn<{
+            name: "pincode";
+            tableName: "banners";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;

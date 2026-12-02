@@ -9,7 +9,7 @@ export declare class UserController {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -27,7 +27,7 @@ export declare class UserController {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -45,7 +45,7 @@ export declare class UserController {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -63,7 +63,7 @@ export declare class UserController {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;

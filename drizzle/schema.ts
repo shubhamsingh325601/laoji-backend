@@ -34,6 +34,7 @@ export const userRoleEnum = pgEnum('user_role', [
   'vendor',
   'delivery_partner',
   'admin',
+  'area_manager',
 ]);
 
 export const userStatusEnum = pgEnum('user_status', ['active', 'suspended']);
@@ -1017,6 +1018,8 @@ export const areaManagers = pgTable('area_managers', {
   email: varchar('email', { length: 255 }).notNull().unique(),
   phone: varchar('phone', { length: 20 }).notNull(),
   pincode: varchar('pincode', { length: 20 }).notNull().default('325601'),
+  passwordHash: text('password_hash'),
+  serviceAreaId: uuid('service_area_id'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1074,6 +1077,8 @@ export const banners = pgTable('banners', {
   // In-app route opened on tap, e.g. "/category/<id>"; null = not tappable.
   link: text('link'),
   placement: varchar('placement', { length: 20 }).notNull().default('home'),
+  serviceAreaId: uuid('service_area_id'),
+  pincode: varchar('pincode', { length: 20 }),
   sortOrder: integer('sort_order').notNull().default(0),
   isActive: boolean('is_active').notNull().default(true),
   startsAt: timestamp('starts_at', { withTimezone: true }),

@@ -35,7 +35,7 @@ export declare class AdminCouponController {
         vendorOwnerName: string | null;
         beneficiaryName: string | null;
         beneficiaryPhone: string | null;
-        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | null;
+        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
     }[]>;
     listByVendor(vendorId: string): Promise<{
         id: string;

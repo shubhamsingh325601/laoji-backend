@@ -62,7 +62,7 @@ export declare class CouponService implements OnModuleInit {
         vendorOwnerName: string | null;
         beneficiaryName: string | null;
         beneficiaryPhone: string | null;
-        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | null;
+        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
     }[]>;
     listActive(vendorId?: string, customerId?: string): Promise<{
         id: string;

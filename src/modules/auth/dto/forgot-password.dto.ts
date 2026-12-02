@@ -1,19 +1,27 @@
-import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsIn, IsOptional, IsString, Length } from 'class-validator';
 
 export class ForgotPasswordRequestDto {
+  @IsOptional()
   @IsString()
-  @Matches(/^[0-9]{10}$/, { message: 'Phone must be a 10-digit number' })
-  phone: string;
+  phone?: string;
 
   @IsOptional()
-  @IsIn(['vendor', 'customer', 'delivery_partner'])
-  role?: 'vendor' | 'customer' | 'delivery_partner';
+  @IsString()
+  email?: string;
+
+  @IsOptional()
+  @IsIn(['vendor', 'customer', 'delivery_partner', 'area_manager'])
+  role?: 'vendor' | 'customer' | 'delivery_partner' | 'area_manager';
 }
 
 export class ForgotPasswordResetDto {
+  @IsOptional()
   @IsString()
-  @Matches(/^[0-9]{10}$/, { message: 'Phone must be a 10-digit number' })
-  phone: string;
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  email?: string;
 
   @IsString()
   @Length(4, 10)
@@ -24,6 +32,6 @@ export class ForgotPasswordResetDto {
   newPassword: string;
 
   @IsOptional()
-  @IsIn(['vendor', 'customer', 'delivery_partner'])
-  role?: 'vendor' | 'customer' | 'delivery_partner';
+  @IsIn(['vendor', 'customer', 'delivery_partner', 'area_manager'])
+  role?: 'vendor' | 'customer' | 'delivery_partner' | 'area_manager';
 }

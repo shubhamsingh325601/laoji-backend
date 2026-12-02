@@ -10,6 +10,8 @@ export declare class AdminAreaManagerController {
         email: string;
         phone: string;
         pincode: string;
+        passwordHash: string | null;
+        serviceAreaId: string | null;
         isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
@@ -20,6 +22,8 @@ export declare class AdminAreaManagerController {
         email: string;
         phone: string;
         pincode: string;
+        passwordHash: string | null;
+        serviceAreaId: string | null;
         isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
@@ -27,12 +31,14 @@ export declare class AdminAreaManagerController {
     create(dto: CreateAreaManagerDto): Promise<{
         id: string;
         name: string;
-        phone: string;
         email: string;
+        phone: string;
+        pincode: string;
+        passwordHash: string | null;
+        serviceAreaId: string | null;
+        isActive: boolean;
         createdAt: Date;
         updatedAt: Date;
-        pincode: string;
-        isActive: boolean;
     }>;
     update(id: string, dto: UpdateAreaManagerDto): Promise<{
         id: string;
@@ -40,6 +46,8 @@ export declare class AdminAreaManagerController {
         email: string;
         phone: string;
         pincode: string;
+        passwordHash: string | null;
+        serviceAreaId: string | null;
         isActive: boolean;
         createdAt: Date;
         updatedAt: Date;

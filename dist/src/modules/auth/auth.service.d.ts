@@ -26,6 +26,13 @@ export declare class AuthService {
         tokens: TokenPair;
         userId: string;
         role: UserRole;
+        areaManager?: any;
+    }>;
+    areaManagerLogin(identifier: string, password: string): Promise<{
+        tokens: TokenPair;
+        userId: string;
+        role: UserRole;
+        areaManager: any;
     }>;
     customerLogin(phone: string, password: string, deviceId?: string): Promise<{
         tokens: TokenPair;
@@ -74,11 +81,11 @@ export declare class AuthService {
         role: UserRole;
         vendor: any;
     }>;
-    requestForgotPassword(phone: string, role?: OtpRole): Promise<{
+    requestForgotPassword(phoneOrEmail: string, role?: OtpRole): Promise<{
         message: string;
         devOtp?: string;
     }>;
-    resetPasswordWithOtp(phone: string, code: string, newPassword: string, role?: OtpRole): Promise<{
+    resetPasswordWithOtp(phoneOrEmail: string, code: string, newPassword: string, role?: OtpRole): Promise<{
         tokens: TokenPair;
         userId: string;
         role: UserRole;
@@ -89,7 +96,7 @@ export declare class AuthService {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -107,7 +114,7 @@ export declare class AuthService {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -128,7 +135,7 @@ export declare class AuthService {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;

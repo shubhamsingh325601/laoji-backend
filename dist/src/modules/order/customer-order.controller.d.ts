@@ -136,8 +136,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -293,8 +293,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -400,8 +400,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -556,8 +556,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -663,8 +663,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -759,8 +759,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
