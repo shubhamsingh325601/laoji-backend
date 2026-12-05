@@ -297,6 +297,42 @@ export declare class AdminBannerController {
         }, {}, {
             length: 20;
         }>;
+        serviceAreaId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "service_area_id";
+            tableName: "banners";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        pincode: import("drizzle-orm/pg-core").PgColumn<{
+            name: "pincode";
+            tableName: "banners";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
         sortOrder: import("drizzle-orm/pg-core").PgColumn<{
             name: "sort_order";
             tableName: "banners";
@@ -389,6 +425,8 @@ export declare class AdminBannerController {
         imageUrl: string;
         link: string | null;
         placement: string;
+        serviceAreaId: string | null;
+        pincode: string | null;
         sortOrder: number;
         isActive: boolean;
         startsAt: Date | null;
@@ -501,6 +539,42 @@ export declare class AdminBannerController {
         }, {}, {
             length: 20;
         }>;
+        serviceAreaId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "service_area_id";
+            tableName: "banners";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        pincode: import("drizzle-orm/pg-core").PgColumn<{
+            name: "pincode";
+            tableName: "banners";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
         sortOrder: import("drizzle-orm/pg-core").PgColumn<{
             name: "sort_order";
             tableName: "banners";
@@ -593,6 +667,8 @@ export declare class AdminBannerController {
         createdAt: Date;
         imageUrl: string;
         sortOrder: number;
+        pincode: string | null;
+        serviceAreaId: string | null;
         isActive: boolean;
         startsAt: Date | null;
         title: string;
@@ -607,6 +683,8 @@ export declare class AdminBannerController {
         imageUrl: string;
         link: string | null;
         placement: string;
+        serviceAreaId: string | null;
+        pincode: string | null;
         sortOrder: number;
         isActive: boolean;
         startsAt: Date | null;

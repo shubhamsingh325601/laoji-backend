@@ -16,7 +16,6 @@ exports.PublicCouponController = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const jwt_1 = require("@nestjs/jwt");
-const response_cache_interceptor_1 = require("../../common/cache/response-cache.interceptor");
 const coupon_service_1 = require("./coupon.service");
 const validate_coupon_dto_1 = require("./dto/validate-coupon.dto");
 let PublicCouponController = class PublicCouponController {
@@ -28,11 +27,13 @@ let PublicCouponController = class PublicCouponController {
         this.jwtService = jwtService;
         this.config = config;
     }
-    listActive(vendorId) {
-        return this.couponService.listActive(vendorId);
+    async listActive(vendorId, req) {
+        const userId = req ? await this.userIdFrom(req) : undefined;
+        return this.couponService.listActive(vendorId, userId);
     }
-    listCoupons(vendorId) {
-        return this.couponService.listActive(vendorId);
+    async listCoupons(vendorId, req) {
+        const userId = req ? await this.userIdFrom(req) : undefined;
+        return this.couponService.listActive(vendorId, userId);
     }
     async validate(dto, req) {
         const vendorId = dto.vendorId;
@@ -55,20 +56,20 @@ let PublicCouponController = class PublicCouponController {
 };
 exports.PublicCouponController = PublicCouponController;
 __decorate([
-    (0, common_1.UseInterceptors)(response_cache_interceptor_1.ResponseCacheInterceptor),
     (0, common_1.Get)('active'),
     __param(0, (0, common_1.Query)('vendorId')),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
 ], PublicCouponController.prototype, "listActive", null);
 __decorate([
-    (0, common_1.UseInterceptors)(response_cache_interceptor_1.ResponseCacheInterceptor),
     (0, common_1.Get)(),
     __param(0, (0, common_1.Query)('vendorId')),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
 ], PublicCouponController.prototype, "listCoupons", null);
 __decorate([
     (0, common_1.Post)('validate'),

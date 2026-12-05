@@ -78,6 +78,12 @@ export class AuthController {
     return this.auth.adminLogin(dto.email, dto.password);
   }
 
+  @Throttle({ adminLogin: { limit: 10, ttl: 60_000 } })
+  @Post('area-manager/login')
+  areaManagerLogin(@Body() dto: AdminLoginDto) {
+    return this.auth.areaManagerLogin(dto.email, dto.password);
+  }
+
   @Throttle({ vendorLogin: { limit: 10, ttl: 60_000 } })
   @Post('vendor/login')
   vendorLogin(@Body() dto: VendorLoginDto) {
@@ -107,12 +113,12 @@ export class AuthController {
   @Throttle({ forgotPassword: { limit: 5, ttl: 60_000 } })
   @Post('forgot-password/request')
   forgotPasswordRequest(@Body() dto: ForgotPasswordRequestDto) {
-    return this.auth.requestForgotPassword(dto.phone, dto.role ?? 'vendor');
+    return this.auth.requestForgotPassword(dto.email || dto.phone || '', dto.role ?? 'vendor');
   }
 
   @Throttle({ forgotPassword: { limit: 10, ttl: 60_000 } })
   @Post('forgot-password/reset')
   forgotPasswordReset(@Body() dto: ForgotPasswordResetDto) {
-    return this.auth.resetPasswordWithOtp(dto.phone, dto.code, dto.newPassword, dto.role ?? 'vendor');
+    return this.auth.resetPasswordWithOtp(dto.email || dto.phone || '', dto.code, dto.newPassword, dto.role ?? 'vendor');
   }
 }

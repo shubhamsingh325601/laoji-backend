@@ -13,31 +13,43 @@ exports.ForgotPasswordResetDto = exports.ForgotPasswordRequestDto = void 0;
 const class_validator_1 = require("class-validator");
 class ForgotPasswordRequestDto {
     phone;
+    email;
     role;
 }
 exports.ForgotPasswordRequestDto = ForgotPasswordRequestDto;
 __decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
-    (0, class_validator_1.Matches)(/^[0-9]{10}$/, { message: 'Phone must be a 10-digit number' }),
     __metadata("design:type", String)
 ], ForgotPasswordRequestDto.prototype, "phone", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsIn)(['vendor', 'customer', 'delivery_partner']),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], ForgotPasswordRequestDto.prototype, "email", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['vendor', 'customer', 'delivery_partner', 'area_manager']),
     __metadata("design:type", String)
 ], ForgotPasswordRequestDto.prototype, "role", void 0);
 class ForgotPasswordResetDto {
     phone;
+    email;
     code;
     newPassword;
     role;
 }
 exports.ForgotPasswordResetDto = ForgotPasswordResetDto;
 __decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
-    (0, class_validator_1.Matches)(/^[0-9]{10}$/, { message: 'Phone must be a 10-digit number' }),
     __metadata("design:type", String)
 ], ForgotPasswordResetDto.prototype, "phone", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], ForgotPasswordResetDto.prototype, "email", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.Length)(4, 10),
@@ -50,7 +62,7 @@ __decorate([
 ], ForgotPasswordResetDto.prototype, "newPassword", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsIn)(['vendor', 'customer', 'delivery_partner']),
+    (0, class_validator_1.IsIn)(['vendor', 'customer', 'delivery_partner', 'area_manager']),
     __metadata("design:type", String)
 ], ForgotPasswordResetDto.prototype, "role", void 0);
 //# sourceMappingURL=forgot-password.dto.js.map

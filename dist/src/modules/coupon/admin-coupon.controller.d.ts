@@ -16,6 +16,8 @@ export declare class AdminCouponController {
         firstNOrders: number | null;
         isActive: boolean;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         beneficiaryUserId: string | null;
         showInApp: boolean;
         affiliateCommissionType: string | null;
@@ -26,11 +28,17 @@ export declare class AdminCouponController {
         startsAt: Date | null;
         expiresAt: Date | null;
         createdAt: Date;
+        customerName: string | null;
+        customerPhone: string | null;
+        customerEmail: string | null;
+        vendorBusinessName: string | null;
+        vendorOwnerName: string | null;
         beneficiaryName: string | null;
         beneficiaryPhone: string | null;
-        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | null;
+        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
     }[]>;
     listByVendor(vendorId: string): Promise<{
+        id: string;
         code: string;
         discountType: string;
         discountValue: number;
@@ -40,10 +48,11 @@ export declare class AdminCouponController {
         isFirstOrderOnly: boolean;
         firstNOrders: number | null;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         showInApp: boolean;
         startsAt: Date | null;
         expiresAt: Date | null;
-        id: string;
     }[]>;
     create(dto: CreateCouponDto): Promise<{
         id: string;
@@ -52,6 +61,7 @@ export declare class AdminCouponController {
         showInApp: boolean;
         description: string | null;
         vendorId: string | null;
+        customerId: string | null;
         minOrderValue: number;
         isActive: boolean;
         code: string;
@@ -60,6 +70,7 @@ export declare class AdminCouponController {
         maxDiscount: number | null;
         isFirstOrderOnly: boolean;
         firstNOrders: number | null;
+        sourceOrderId: string | null;
         beneficiaryUserId: string | null;
         affiliateCommissionType: string | null;
         affiliateCommissionValue: number | null;
@@ -80,6 +91,8 @@ export declare class AdminCouponController {
         firstNOrders: number | null;
         isActive: boolean;
         vendorId: string | null;
+        customerId: string | null;
+        sourceOrderId: string | null;
         beneficiaryUserId: string | null;
         showInApp: boolean;
         affiliateCommissionType: string | null;

@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.settlements = exports.deliveryFreeThresholdTiers = exports.customerDeliveryFeeTiers = exports.customerFreeDeliveryBonus = exports.newCustomerDeliverySettings = exports.riderPayoutTiers = exports.categorySuggestions = exports.productSuggestions = exports.productSuggestionStatusEnum = exports.revenueConfig = exports.revenueConfigScopeEnum = exports.notificationLog = exports.notificationStatusEnum = exports.notificationChannelEnum = exports.deviceTokens = exports.devicePlatformEnum = exports.payments = exports.paymentStatusEnum = exports.paymentProviderEnum = exports.deliveryAssignments = exports.deliveryAssignmentOutcomeEnum = exports.orderStatusHistory = exports.foodOrderItems = exports.foodOrders = exports.allocationAttempts = exports.groceryOrderItems = exports.groceryOrders = exports.actorRoleEnum = exports.allocationOutcomeEnum = exports.orderStatusEnum = exports.menuItemVariants = exports.menuItemAddons = exports.menuItems = exports.menuCategories = exports.restaurants = exports.vendorProducts = exports.products = exports.productStatusEnum = exports.categories = exports.deliveryPartners = exports.vendors = exports.vendorTypeEnum = exports.kycDocuments = exports.kycDocumentStatusEnum = exports.otpCodes = exports.addresses = exports.authTokens = exports.users = exports.userStatusEnum = exports.userRoleEnum = void 0;
-exports.platformSettings = exports.withdrawalRequests = exports.walletTransactions = exports.wallets = exports.vendorDiscountRedemptions = exports.vendorDiscounts = exports.banners = exports.coupons = exports.areaManagers = exports.scratchCards = exports.foodOrderRatings = exports.vendorWithdrawals = void 0;
+exports.splashSettings = exports.pricingSettings = exports.deliveryMinOrderTiers = exports.serviceAreas = exports.platformSettings = exports.withdrawalRequests = exports.walletTransactions = exports.wallets = exports.vendorDiscountRedemptions = exports.vendorDiscounts = exports.banners = exports.coupons = exports.areaManagers = exports.scratchCards = exports.foodOrderRatings = exports.vendorWithdrawals = void 0;
 const drizzle_orm_1 = require("drizzle-orm");
 const pg_core_1 = require("drizzle-orm/pg-core");
 exports.userRoleEnum = (0, pg_core_1.pgEnum)('user_role', [
@@ -9,6 +9,7 @@ exports.userRoleEnum = (0, pg_core_1.pgEnum)('user_role', [
     'vendor',
     'delivery_partner',
     'admin',
+    'area_manager',
 ]);
 exports.userStatusEnum = (0, pg_core_1.pgEnum)('user_status', ['active', 'suspended']);
 exports.users = (0, pg_core_1.pgTable)('users', {
@@ -547,6 +548,7 @@ exports.settlements = (0, pg_core_1.pgTable)('settlements', {
     vendorPayout: (0, pg_core_1.doublePrecision)('vendor_payout').notNull(),
     deliveryPayout: (0, pg_core_1.doublePrecision)('delivery_payout').notNull(),
     platformShare: (0, pg_core_1.doublePrecision)('platform_share').notNull(),
+    deliveryMargin: (0, pg_core_1.doublePrecision)('delivery_margin').notNull().default(0),
     commissionPctSnapshot: (0, pg_core_1.doublePrecision)('commission_pct_snapshot').notNull(),
     createdAt: (0, pg_core_1.timestamp)('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -622,6 +624,8 @@ exports.areaManagers = (0, pg_core_1.pgTable)('area_managers', {
     email: (0, pg_core_1.varchar)('email', { length: 255 }).notNull().unique(),
     phone: (0, pg_core_1.varchar)('phone', { length: 20 }).notNull(),
     pincode: (0, pg_core_1.varchar)('pincode', { length: 20 }).notNull().default('325601'),
+    passwordHash: (0, pg_core_1.text)('password_hash'),
+    serviceAreaId: (0, pg_core_1.uuid)('service_area_id'),
     isActive: (0, pg_core_1.boolean)('is_active').notNull().default(true),
     createdAt: (0, pg_core_1.timestamp)('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: (0, pg_core_1.timestamp)('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -638,6 +642,8 @@ exports.coupons = (0, pg_core_1.pgTable)('coupons', {
     firstNOrders: (0, pg_core_1.integer)('first_n_orders'),
     isActive: (0, pg_core_1.boolean)('is_active').notNull().default(true),
     vendorId: (0, pg_core_1.uuid)('vendor_id').references(() => exports.vendors.id),
+    customerId: (0, pg_core_1.uuid)('customer_id').references(() => exports.users.id, { onDelete: 'cascade' }),
+    sourceOrderId: (0, pg_core_1.uuid)('source_order_id'),
     beneficiaryUserId: (0, pg_core_1.uuid)('beneficiary_user_id').references(() => exports.users.id),
     showInApp: (0, pg_core_1.boolean)('show_in_app').notNull().default(false),
     affiliateCommissionType: (0, pg_core_1.varchar)('affiliate_commission_type', { length: 20 }),
@@ -656,6 +662,8 @@ exports.banners = (0, pg_core_1.pgTable)('banners', {
     imageUrl: (0, pg_core_1.text)('image_url').notNull(),
     link: (0, pg_core_1.text)('link'),
     placement: (0, pg_core_1.varchar)('placement', { length: 20 }).notNull().default('home'),
+    serviceAreaId: (0, pg_core_1.uuid)('service_area_id'),
+    pincode: (0, pg_core_1.varchar)('pincode', { length: 20 }),
     sortOrder: (0, pg_core_1.integer)('sort_order').notNull().default(0),
     isActive: (0, pg_core_1.boolean)('is_active').notNull().default(true),
     startsAt: (0, pg_core_1.timestamp)('starts_at', { withTimezone: true }),
@@ -759,5 +767,38 @@ exports.platformSettings = (0, pg_core_1.pgTable)('platform_settings', {
     description: (0, pg_core_1.text)('description'),
     updatedAt: (0, pg_core_1.timestamp)('updated_at', { withTimezone: true }).notNull().defaultNow(),
     updatedBy: (0, pg_core_1.uuid)('updated_by').references(() => exports.users.id),
+});
+exports.serviceAreas = (0, pg_core_1.pgTable)('service_areas', {
+    id: (0, pg_core_1.uuid)('id').defaultRandom().primaryKey(),
+    name: (0, pg_core_1.varchar)('name', { length: 120 }).notNull(),
+    centerLat: (0, pg_core_1.doublePrecision)('center_lat').notNull(),
+    centerLng: (0, pg_core_1.doublePrecision)('center_lng').notNull(),
+    radiusKm: (0, pg_core_1.doublePrecision)('radius_km').notNull().default(10),
+    isActive: (0, pg_core_1.boolean)('is_active').notNull().default(true),
+    createdAt: (0, pg_core_1.timestamp)('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: (0, pg_core_1.timestamp)('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+exports.deliveryMinOrderTiers = (0, pg_core_1.pgTable)('delivery_min_order_tiers', {
+    id: (0, pg_core_1.uuid)('id').defaultRandom().primaryKey(),
+    fromKm: (0, pg_core_1.doublePrecision)('from_km').notNull(),
+    toKm: (0, pg_core_1.doublePrecision)('to_km'),
+    minOrderAmount: (0, pg_core_1.doublePrecision)('min_order_amount').notNull(),
+    createdAt: (0, pg_core_1.timestamp)('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+exports.pricingSettings = (0, pg_core_1.pgTable)('pricing_settings', {
+    id: (0, pg_core_1.uuid)('id').defaultRandom().primaryKey(),
+    outerZoneRadiusKm: (0, pg_core_1.doublePrecision)('outer_zone_radius_km').notNull().default(2),
+    outerZoneFee: (0, pg_core_1.doublePrecision)('outer_zone_fee').notNull().default(15),
+    longDistanceKm: (0, pg_core_1.doublePrecision)('long_distance_km').notNull().default(5),
+    longDistanceFreeMin: (0, pg_core_1.doublePrecision)('long_distance_free_min').notNull().default(200),
+    updatedAt: (0, pg_core_1.timestamp)('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+exports.splashSettings = (0, pg_core_1.pgTable)('splash_settings', {
+    app: (0, pg_core_1.varchar)('app', { length: 20 }).primaryKey(),
+    enabled: (0, pg_core_1.boolean)('enabled').notNull().default(true),
+    imageUrl: (0, pg_core_1.text)('image_url'),
+    durationMs: (0, pg_core_1.integer)('duration_ms').notNull().default(2800),
+    skippable: (0, pg_core_1.boolean)('skippable').notNull().default(true),
+    updatedAt: (0, pg_core_1.timestamp)('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 //# sourceMappingURL=schema.js.map

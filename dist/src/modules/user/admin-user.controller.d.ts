@@ -8,7 +8,7 @@ export declare class AdminUserController {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string;
         supportNotes: string;
@@ -22,7 +22,7 @@ export declare class AdminUserController {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string;
         supportNotes: string;
@@ -39,7 +39,7 @@ export declare class AdminUserController {
         phone: string | null;
         email: string | null;
         passwordHash: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         city: string | null;
         timezone: string | null;
@@ -57,7 +57,7 @@ export declare class AdminUserController {
         phone: string | null;
         email: string | null;
         passwordHash: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin";
+        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;

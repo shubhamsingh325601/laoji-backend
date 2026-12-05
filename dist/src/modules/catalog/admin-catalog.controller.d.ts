@@ -772,6 +772,7 @@ export declare class AdminCatalogController {
         email: string | null;
         type: "grocery" | "restaurant" | "both";
         businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -809,6 +810,7 @@ export declare class AdminCatalogController {
             email: string | null;
             type: "grocery" | "restaurant" | "both";
             businessType: string;
+            businessTypes: string[];
             shopAddress: string | null;
             gstNumber: string | null;
             aadhaarNumber: string | null;
@@ -852,6 +854,8 @@ export declare class AdminCatalogController {
         phone: string | null;
         email: string | null;
         type: "grocery" | "restaurant" | "both";
+        businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -919,6 +923,8 @@ export declare class AdminCatalogController {
         phone: string;
         email: string | null;
         type: "grocery" | "restaurant" | "both";
+        businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -947,6 +953,7 @@ export declare class AdminCatalogController {
         email: string | null;
         type: "grocery" | "restaurant" | "both";
         businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -984,6 +991,7 @@ export declare class AdminCatalogController {
             email: string | null;
             type: "grocery" | "restaurant" | "both";
             businessType: string;
+            businessTypes: string[];
             shopAddress: string | null;
             gstNumber: string | null;
             aadhaarNumber: string | null;
@@ -1027,6 +1035,8 @@ export declare class AdminCatalogController {
         phone: string | null;
         email: string | null;
         type: "grocery" | "restaurant" | "both";
+        businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;

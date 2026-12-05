@@ -13,6 +13,7 @@ export declare function calcReferralReward(orderSubtotal: number, pct: number, m
 export declare class WalletService implements OnModuleInit {
     private readonly db;
     private readonly notifications;
+    private readonly logger;
     constructor(db: Db, notifications: NotificationService);
     onModuleInit(): Promise<void>;
     getSettingNumber(key: string, fallback: number): Promise<number>;
@@ -31,10 +32,14 @@ export declare class WalletService implements OnModuleInit {
         expiredCount: number;
         totalExpiredAmount: number;
     }>;
+    expireOldCoupons(): Promise<number>;
+    sendApproachingExpiryNotifications(): Promise<number>;
     processAllExpirations(): Promise<{
         scratchCardsExpired: number;
         walletCreditsExpired: number;
         totalWalletAmountExpired: number;
+        couponsExpired: number;
+        remindersSent: number;
     }>;
     deductWalletFifo(txDb: any, userId: string, debitAmount: number): Promise<void>;
     debitCustomerForOrder(customerId: string, maxAmount: number, orderId: string, orderType: 'grocery' | 'food'): Promise<number>;
@@ -224,7 +229,7 @@ export declare class WalletService implements OnModuleInit {
         userName: string | null;
         userPhone: string | null;
         userEmail: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | null;
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
     }[]>;
     approveWithdrawal(requestId: string, adminNotes?: string): Promise<{
         id: string;
@@ -262,7 +267,7 @@ export declare class WalletService implements OnModuleInit {
             name: string | null;
             phone: string | null;
             email: string | null;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             status: "active" | "suspended";
         };
         vendor: {
@@ -321,7 +326,7 @@ export declare class WalletService implements OnModuleInit {
             name: string | null;
             phone: string | null;
             email: string | null;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             status: "active" | "suspended";
         } | null;
         wallet: {
@@ -428,7 +433,7 @@ export declare class WalletService implements OnModuleInit {
         userName: string;
         userPhone: string | null;
         userEmail: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin";
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         userStatus: "active" | "suspended";
         balance: number;
         totalEarned: number;
@@ -456,7 +461,7 @@ export declare class WalletService implements OnModuleInit {
         createdAt: Date;
         userName: string;
         userPhone: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin";
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         businessName: string | null;
         vendorId: string | null;
     }[]>;
@@ -481,7 +486,7 @@ export declare class WalletService implements OnModuleInit {
         userName: string | null;
         userPhone: string | null;
         userEmail: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin";
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
     }[]>;
     restoreScratchCard(cardId: string, dto: RestoreScratchCardDto): Promise<{
         id: string;

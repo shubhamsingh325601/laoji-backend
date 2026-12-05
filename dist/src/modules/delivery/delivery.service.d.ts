@@ -336,7 +336,7 @@ export declare class DeliveryService {
         kycDocuments: {
             id: string;
             userId: string;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             docType: string;
             secureUrl: string;
             publicId: string;
@@ -363,6 +363,7 @@ export declare class DeliveryService {
         email: string | null;
         id: string;
         createdAt: Date;
+        updatedAt: Date;
         userId: string;
         aadhaarNumber: string | null;
         bankAccount: string | null;
@@ -376,7 +377,6 @@ export declare class DeliveryService {
         isOnline: boolean;
         currentLat: number | null;
         currentLng: number | null;
-        updatedAt: Date;
     }>;
     updateAdminPartner(id: string, dto: {
         name?: string;

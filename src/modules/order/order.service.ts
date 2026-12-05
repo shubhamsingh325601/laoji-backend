@@ -56,7 +56,9 @@ import { NewCustomerDeliveryService } from '../revenue/new-customer-delivery.ser
 import { CouponService } from '../coupon/coupon.service';
 import { VendorDiscountsService } from '../vendor-discounts/vendor-discounts.service';
 import { WalletService } from '../wallet/wallet.service';
-import { haversineKm, isOutsideCoreZone, isVendorOpenNow, OUTER_ZONE_DELIVERY_FEE, roundKm } from '../catalog/catalog.types';
+import { DEFAULT_PICKUP, haversineKm, isVendorOpenNow, roundKm } from '../catalog/catalog.types';
+import { PricingService } from '../revenue/pricing.service';
+import { ServiceAreaService } from '../service-area/service-area.service';
 import { describeMealSlots, effectiveMealTimings, isServedNow } from '../catalog/meal-slots';
 import type { CreateGroceryOrderDto } from './dto/create-grocery-order.dto';
 import type { CreateFoodOrderDto } from './dto/create-food-order.dto';
@@ -65,10 +67,6 @@ import type { ChangeOrderVendorDto } from './dto/change-order-vendor.dto';
 
 // A checkout counts as a real order only once payment is satisfied (online paid, or COD chosen),
 // or it was and has since moved into the refund flow. Vendors and admin only hear about these.
-// Orders delivered farther than this pay delivery unless the subtotal reaches the minimum.
-const LONG_DISTANCE_KM = 5;
-const LONG_DISTANCE_FREE_DELIVERY_MIN = 200;
-
 const CONFIRMED_PAYMENT_STATUSES = ['paid', 'pending_cod', 'collected', 'refund_pending', 'refunded'];
 
 const STATUS_SEQUENCE =['vendor_accepted', 'preparing', 'ready', 'handed_over'] as const;
@@ -87,6 +85,8 @@ export class OrderService {
     private readonly vendorDiscounts: VendorDiscountsService,
     private readonly wallet: WalletService,
     private readonly newCustomerDelivery: NewCustomerDeliveryService,
+    private readonly pricing: PricingService,
+    private readonly serviceAreas: ServiceAreaService,
   ) {
     this.payments.onPaymentSatisfied.subscribe(({ type, orderId }) => {
       this.handlePaymentSatisfied(type, orderId).catch((err) => {
@@ -156,35 +156,20 @@ export class OrderService {
     vendorId: string | undefined,
     dropoff: { lat: number; lng: number },
   ) {
-    const outerZone = isOutsideCoreZone(dropoff.lat, dropoff.lng);
-    // Beyond LONG_DISTANCE_KM the order must reach LONG_DISTANCE_FREE_DELIVERY_MIN
-    // for free delivery, whatever lower threshold the vendor's rule sets.
-    if (distanceKm > LONG_DISTANCE_KM) {
-      revenue = {
-        ...revenue,
-        freeDeliveryThreshold: Math.max(revenue.freeDeliveryThreshold, LONG_DISTANCE_FREE_DELIVERY_MIN),
-      };
-    }
-    // If the admin has set per-distance free-delivery thresholds, use those
-    // instead of the single global threshold in the revenue config.
-    const perDistanceThreshold = await this.newCustomerDelivery.freeDeliveryThreshold(
-      distanceKm,
-      revenue.freeDeliveryThreshold,
-    );
-    if (perDistanceThreshold !== revenue.freeDeliveryThreshold) {
-      revenue = { ...revenue, freeDeliveryThreshold: perDistanceThreshold };
-    }
+    // The drop must be inside an active service area (admin → Service areas).
+    const area = await this.serviceAreas.assertCovered(dropoff.lat, dropoff.lng);
+    const pricingSettings = await this.pricing.getSettings();
+    // The outer-zone ring is measured from the covering area's centre.
+    const centre = area ?? { centerLat: DEFAULT_PICKUP.lat, centerLng: DEFAULT_PICKUP.lng };
+    const outerZone =
+      haversineKm(centre.centerLat, centre.centerLng, dropoff.lat, dropoff.lng) > pricingSettings.outerZoneRadiusKm;
     // A customer's first few orders within the admin-set distance get free delivery.
     // Otherwise the admin's km ranges set the fee (revenue-config fees if none are saved).
     const offer = await this.newCustomerDelivery.offerFor(customerId, distanceKm);
-    let baseFee = 0;
-    if (!offer.applied && subtotal < revenue.freeDeliveryThreshold) {
-      baseFee =
-        (await this.newCustomerDelivery.feeForDistance(distanceKm)) ??
-        this.revenueConfig.calculateDeliveryFee(revenue, subtotal, distanceKm);
-    }
-    // A fee of 0 (free-delivery threshold or new-customer offer) stays free.
-    const deliveryFee = outerZone && baseFee > 0 ? OUTER_ZONE_DELIVERY_FEE : baseFee;
+    // Min order, free-delivery threshold and fee all come from admin-set bands.
+    const quote = await this.pricing.deliveryQuote({ revenue, distanceKm, subtotal, outerZone, offerApplied: offer.applied });
+    revenue = quote.revenue;
+    const deliveryFee = quote.deliveryFee;
     const ctx = { subtotal, deliveryFee, userId: customerId, vendorId, noFreeDeliveryVoucher: outerZone };
     let code = couponCode?.trim().toUpperCase() ?? '';
     let autoApplied = false;
@@ -680,6 +665,39 @@ export class OrderService {
     const vendorSummary = vendorRow
       ? { id: vendorRow.id, name: vendorRow.businessName, phone: vendorRow.phone || '' }
       : null;
+
+    const paymentRecords = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.groceryOrderId, id))
+      .orderBy(desc(payments.createdAt));
+
+    let walletAmount = Number(order.walletAmount || 0);
+    const total = Number(order.total || 0);
+    const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+    const latestP = paymentRecords[0];
+
+    let codAmount = 0;
+    let upiAmount = 0;
+
+    if (order.paymentMethod === 'wallet' || (walletAmount >= total && total > 0)) {
+      walletAmount = total;
+    } else if (order.paymentMethod === 'cod' || latestP?.provider === 'cod' || order.paymentStatus === 'pending_cod' || order.paymentStatus === 'collected') {
+      codAmount = latestP ? latestP.amount : remaining;
+    } else {
+      upiAmount = latestP ? latestP.amount : remaining;
+    }
+
+    const paymentBreakdown = {
+      total,
+      walletAmount,
+      upiAmount,
+      codAmount,
+      paymentMethod: order.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+      paymentStatus: order.paymentStatus,
+      isSplitPayment: walletAmount > 0 && (upiAmount > 0 || codAmount > 0),
+    };
+
     return this.withOtpVisibility(
       {
         ...order,
@@ -691,6 +709,8 @@ export class OrderService {
         vendorName: vendorSummary?.name || '',
         vendorPhone: vendorSummary?.phone || '',
         myRating: rating ?? null,
+        payments: paymentRecords,
+        paymentBreakdown,
       },
       requester,
     );
@@ -739,6 +759,39 @@ export class OrderService {
     const vendorSummary = restaurantRow
       ? { id: restaurantRow.id, name: restaurantRow.name, vendorId: restaurantRow.vendorId, phone: restaurantRow.phone || '' }
       : null;
+
+    const paymentRecords = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.foodOrderId, id))
+      .orderBy(desc(payments.createdAt));
+
+    let walletAmount = Number(order.walletAmount || 0);
+    const total = Number(order.total || 0);
+    const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+    const latestP = paymentRecords[0];
+
+    let codAmount = 0;
+    let upiAmount = 0;
+
+    if (order.paymentMethod === 'wallet' || (walletAmount >= total && total > 0)) {
+      walletAmount = total;
+    } else if (order.paymentMethod === 'cod' || latestP?.provider === 'cod' || order.paymentStatus === 'pending_cod' || order.paymentStatus === 'collected') {
+      codAmount = latestP ? latestP.amount : remaining;
+    } else {
+      upiAmount = latestP ? latestP.amount : remaining;
+    }
+
+    const paymentBreakdown = {
+      total,
+      walletAmount,
+      upiAmount,
+      codAmount,
+      paymentMethod: order.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+      paymentStatus: order.paymentStatus,
+      isSplitPayment: walletAmount > 0 && (upiAmount > 0 || codAmount > 0),
+    };
+
     return this.withOtpVisibility(
       {
         ...order,
@@ -750,6 +803,8 @@ export class OrderService {
         vendorName: vendorSummary?.name || '',
         vendorPhone: vendorSummary?.phone || '',
         myRating: rating ?? null,
+        payments: paymentRecords,
+        paymentBreakdown,
       },
       requester,
     );
@@ -1459,6 +1514,28 @@ export class OrderService {
       const { deliveryOtp: _otp, ...rest } = o;
       const cust = customerMap.get(o.customerId);
       const vend = vendorMap.get(o.vendorId);
+<<<<<<< HEAD
+=======
+      let walletAmount = Number(o.walletAmount || 0);
+      const total = Number(o.total || 0);
+      const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+      const isCod = o.paymentMethod === 'cod' || o.paymentStatus === 'pending_cod' || o.paymentStatus === 'collected';
+      const isWalletOnly = o.paymentMethod === 'wallet' || (walletAmount >= total && total > 0);
+      if (isWalletOnly) walletAmount = total;
+      const codAmount = isWalletOnly ? 0 : isCod ? remaining : 0;
+      const upiAmount = isWalletOnly || isCod ? 0 : remaining;
+      const isSplitPayment = walletAmount > 0 && (upiAmount > 0 || codAmount > 0);
+      const paymentBreakdown = {
+        total,
+        walletAmount,
+        upiAmount,
+        codAmount,
+        paymentMethod: o.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+        paymentStatus: o.paymentStatus,
+        isSplitPayment,
+      };
+
+>>>>>>> staging
       return {
         ...rest,
         type: 'grocery' as const,
@@ -1468,6 +1545,14 @@ export class OrderService {
         vendorPhone: vend?.phone || '',
         paymentProvider: o.paymentMethod || undefined,
         placedAt: o.createdAt,
+<<<<<<< HEAD
+=======
+        walletAmount,
+        codAmount,
+        upiAmount,
+        isSplitPayment,
+        paymentBreakdown,
+>>>>>>> staging
       };
     });
 
@@ -1475,6 +1560,28 @@ export class OrderService {
       const { deliveryOtp: _otp, ...rest } = o;
       const cust = customerMap.get(o.customerId);
       const restSummary = restaurantMap.get(o.restaurantId);
+<<<<<<< HEAD
+=======
+      let walletAmount = Number(o.walletAmount || 0);
+      const total = Number(o.total || 0);
+      const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
+      const isCod = o.paymentMethod === 'cod' || o.paymentStatus === 'pending_cod' || o.paymentStatus === 'collected';
+      const isWalletOnly = o.paymentMethod === 'wallet' || (walletAmount >= total && total > 0);
+      if (isWalletOnly) walletAmount = total;
+      const codAmount = isWalletOnly ? 0 : isCod ? remaining : 0;
+      const upiAmount = isWalletOnly || isCod ? 0 : remaining;
+      const isSplitPayment = walletAmount > 0 && (upiAmount > 0 || codAmount > 0);
+      const paymentBreakdown = {
+        total,
+        walletAmount,
+        upiAmount,
+        codAmount,
+        paymentMethod: o.paymentMethod || (codAmount > 0 ? 'cod' : upiAmount > 0 ? 'upi' : walletAmount > 0 ? 'wallet' : 'unknown'),
+        paymentStatus: o.paymentStatus,
+        isSplitPayment,
+      };
+
+>>>>>>> staging
       return {
         ...rest,
         type: 'food' as const,
@@ -1484,6 +1591,14 @@ export class OrderService {
         vendorPhone: restSummary?.phone || '',
         paymentProvider: o.paymentMethod || undefined,
         placedAt: o.createdAt,
+<<<<<<< HEAD
+=======
+        walletAmount,
+        codAmount,
+        upiAmount,
+        isSplitPayment,
+        paymentBreakdown,
+>>>>>>> staging
       };
     });
 

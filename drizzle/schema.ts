@@ -34,6 +34,7 @@ export const userRoleEnum = pgEnum('user_role', [
   'vendor',
   'delivery_partner',
   'admin',
+  'area_manager',
 ]);
 
 export const userStatusEnum = pgEnum('user_status', ['active', 'suspended']);
@@ -1017,6 +1018,8 @@ export const areaManagers = pgTable('area_managers', {
   email: varchar('email', { length: 255 }).notNull().unique(),
   phone: varchar('phone', { length: 20 }).notNull(),
   pincode: varchar('pincode', { length: 20 }).notNull().default('325601'),
+  passwordHash: text('password_hash'),
+  serviceAreaId: uuid('service_area_id'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1039,6 +1042,11 @@ export const coupons = pgTable('coupons', {
   // vendorId null = global coupon (applies to all vendors)
   // vendorId set = vendor-specific coupon (only for this vendor)
   vendorId: uuid('vendor_id').references(() => vendors.id),
+  // customerId null = applies to all customers
+  // customerId set = specific customer coupon (only for this customer)
+  customerId: uuid('customer_id').references(() => users.id, { onDelete: 'cascade' }),
+  // Source order if awarded on delivered order (under/over ₹100 / ₹200 threshold)
+  sourceOrderId: uuid('source_order_id'),
   // Creator / Vendor / Affiliate who owns this coupon code and earns commission
   beneficiaryUserId: uuid('beneficiary_user_id').references(() => users.id),
   // If false, coupon is hidden from the customer app's public list (owner shares manually)
@@ -1069,6 +1077,8 @@ export const banners = pgTable('banners', {
   // In-app route opened on tap, e.g. "/category/<id>"; null = not tappable.
   link: text('link'),
   placement: varchar('placement', { length: 20 }).notNull().default('home'),
+  serviceAreaId: uuid('service_area_id'),
+  pincode: varchar('pincode', { length: 20 }),
   sortOrder: integer('sort_order').notNull().default(0),
   isActive: boolean('is_active').notNull().default(true),
   startsAt: timestamp('starts_at', { withTimezone: true }),
@@ -1191,3 +1201,50 @@ export const platformSettings = pgTable('platform_settings', {
 });
 
 
+
+// Places Laoji delivers to. A customer's drop point must fall inside an active
+// area's circle (centre + radius_km) to order. Admin edits these; Sangod is
+// seeded at 10 km.
+export const serviceAreas = pgTable('service_areas', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: varchar('name', { length: 120 }).notNull(),
+  centerLat: doublePrecision('center_lat').notNull(),
+  centerLng: doublePrecision('center_lng').notNull(),
+  radiusKm: doublePrecision('radius_km').notNull().default(10),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Smallest item subtotal checkout accepts, by pickup-to-drop distance band.
+// Same shape as delivery_free_threshold_tiers. No rows = revenue_config's
+// min_order_value for every distance.
+export const deliveryMinOrderTiers = pgTable('delivery_min_order_tiers', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  fromKm: doublePrecision('from_km').notNull(),
+  toKm: doublePrecision('to_km'),
+  minOrderAmount: doublePrecision('min_order_amount').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// One row: pricing rules that used to be hardcoded constants.
+export const pricingSettings = pgTable('pricing_settings', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Drops farther than this from the service area's centre pay the outer fee.
+  outerZoneRadiusKm: doublePrecision('outer_zone_radius_km').notNull().default(2),
+  outerZoneFee: doublePrecision('outer_zone_fee').notNull().default(15),
+  // Beyond this distance free delivery needs at least long_distance_free_min.
+  longDistanceKm: doublePrecision('long_distance_km').notNull().default(5),
+  longDistanceFreeMin: doublePrecision('long_distance_free_min').notNull().default(200),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Launch splash per app ('customer' | 'vendor' | 'rider'), managed in Admin.
+export const splashSettings = pgTable('splash_settings', {
+  app: varchar('app', { length: 20 }).primaryKey(),
+  enabled: boolean('enabled').notNull().default(true),
+  imageUrl: text('image_url'),
+  durationMs: integer('duration_ms').notNull().default(2800),
+  skippable: boolean('skippable').notNull().default(true),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

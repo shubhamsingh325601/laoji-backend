@@ -14,6 +14,7 @@ export declare class VendorSettlementController {
         vendorPayout: number;
         deliveryPayout: number;
         platformShare: number;
+        deliveryMargin: number;
         commissionPctSnapshot: number;
         createdAt: Date;
     }[]>;

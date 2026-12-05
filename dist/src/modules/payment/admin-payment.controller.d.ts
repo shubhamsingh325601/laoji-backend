@@ -19,7 +19,26 @@ export declare class AdminPaymentController {
         payeeName: string;
         message: string;
     }>;
+    testLink(body: {
+        amount?: number;
+    }): Promise<{
+        upiDeepLink: string;
+        amount: number;
+        upiId: string;
+        payeeName: string;
+    }>;
     listPending(): Promise<{
+        id: string;
+        type: import("./payment.service").OrderType;
+        orderId: string;
+        orderCode: string;
+        provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+        amount: number;
+        upiDeepLink: string | null;
+        customerPhone: string;
+        createdAt: Date;
+    }[]>;
+    listFailed(): Promise<{
         id: string;
         type: import("./payment.service").OrderType;
         orderId: string;

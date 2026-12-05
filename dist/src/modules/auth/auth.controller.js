@@ -63,6 +63,9 @@ let AuthController = class AuthController {
     adminLogin(dto) {
         return this.auth.adminLogin(dto.email, dto.password);
     }
+    areaManagerLogin(dto) {
+        return this.auth.areaManagerLogin(dto.email, dto.password);
+    }
     vendorLogin(dto) {
         return this.auth.vendorLogin({ email: dto.email, phone: dto.phone }, dto.password, dto.deviceId);
     }
@@ -76,10 +79,10 @@ let AuthController = class AuthController {
         return this.auth.vendorRegister(dto);
     }
     forgotPasswordRequest(dto) {
-        return this.auth.requestForgotPassword(dto.phone, dto.role ?? 'vendor');
+        return this.auth.requestForgotPassword(dto.email || dto.phone || '', dto.role ?? 'vendor');
     }
     forgotPasswordReset(dto) {
-        return this.auth.resetPasswordWithOtp(dto.phone, dto.code, dto.newPassword, dto.role ?? 'vendor');
+        return this.auth.resetPasswordWithOtp(dto.email || dto.phone || '', dto.code, dto.newPassword, dto.role ?? 'vendor');
     }
 };
 exports.AuthController = AuthController;
@@ -162,6 +165,14 @@ __decorate([
     __metadata("design:paramtypes", [admin_login_dto_1.AdminLoginDto]),
     __metadata("design:returntype", void 0)
 ], AuthController.prototype, "adminLogin", null);
+__decorate([
+    (0, throttler_1.Throttle)({ adminLogin: { limit: 10, ttl: 60_000 } }),
+    (0, common_1.Post)('area-manager/login'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [admin_login_dto_1.AdminLoginDto]),
+    __metadata("design:returntype", void 0)
+], AuthController.prototype, "areaManagerLogin", null);
 __decorate([
     (0, throttler_1.Throttle)({ vendorLogin: { limit: 10, ttl: 60_000 } }),
     (0, common_1.Post)('vendor/login'),

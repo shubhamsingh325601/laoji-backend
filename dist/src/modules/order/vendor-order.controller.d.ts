@@ -240,6 +240,29 @@ export declare class VendorOrderController {
             comment: string | null;
             createdAt: Date;
         };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
+        };
         id: string;
         customerId: string;
         idempotencyKey: string | null;
@@ -313,6 +336,29 @@ export declare class VendorOrderController {
             rating: number;
             comment: string | null;
             createdAt: Date;
+        };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
         };
         id: string;
         customerId: string;
@@ -391,6 +437,29 @@ export declare class VendorOrderController {
             comment: string | null;
             createdAt: Date;
         };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
+        };
         id: string;
         customerId: string;
         idempotencyKey: string | null;
@@ -464,6 +533,29 @@ export declare class VendorOrderController {
             rating: number;
             comment: string | null;
             createdAt: Date;
+        };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
         };
         id: string;
         customerId: string;
@@ -716,6 +808,29 @@ export declare class VendorOrderController {
             comment: string | null;
             createdAt: Date;
         };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
+        };
         id: string;
         customerId: string;
         idempotencyKey: string | null;
@@ -789,6 +904,29 @@ export declare class VendorOrderController {
             rating: number;
             comment: string | null;
             createdAt: Date;
+        };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
         };
         id: string;
         customerId: string;
@@ -864,6 +1002,29 @@ export declare class VendorOrderController {
             comment: string | null;
             createdAt: Date;
         };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
+        };
         id: string;
         customerId: string;
         idempotencyKey: string | null;
@@ -938,6 +1099,29 @@ export declare class VendorOrderController {
             comment: string | null;
             createdAt: Date;
         };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
+        };
         id: string;
         customerId: string;
         idempotencyKey: string | null;
@@ -1011,6 +1195,29 @@ export declare class VendorOrderController {
             rating: number;
             comment: string | null;
             createdAt: Date;
+        };
+        payments: {
+            id: string;
+            groceryOrderId: string | null;
+            foodOrderId: string | null;
+            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            amount: number;
+            upiDeepLink: string | null;
+            providerRef: string | null;
+            reconciledBy: string | null;
+            reconciledAt: Date | null;
+            createdAt: Date;
+            updatedAt: Date;
+        }[];
+        paymentBreakdown: {
+            total: number;
+            walletAmount: number;
+            upiAmount: number;
+            codAmount: number;
+            paymentMethod: string;
+            paymentStatus: string;
+            isSplitPayment: boolean;
         };
         id: string;
         customerId: string;

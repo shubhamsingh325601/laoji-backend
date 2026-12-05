@@ -21,6 +21,7 @@ const catalog_types_1 = require("../catalog/catalog.types");
 const COUNTED_PAYMENT_STATUSES = ['paid', 'pending_cod', 'collected'];
 function toPublicCoupon(c) {
     return {
+        id: c.id,
         code: c.code,
         discountType: c.discountType,
         discountValue: c.discountValue,
@@ -30,6 +31,8 @@ function toPublicCoupon(c) {
         isFirstOrderOnly: c.isFirstOrderOnly,
         firstNOrders: firstNOrdersOf(c),
         vendorId: c.vendorId,
+        customerId: c.customerId,
+        sourceOrderId: c.sourceOrderId,
         showInApp: c.showInApp,
         startsAt: c.startsAt,
         expiresAt: c.expiresAt,
@@ -49,6 +52,8 @@ let CouponService = class CouponService {
         try {
             await this.db.execute((0, drizzle_orm_1.sql) `
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "vendor_id" uuid;
+        ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "customer_id" uuid;
+        ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "source_order_id" uuid;
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "beneficiary_user_id" uuid;
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "show_in_app" boolean NOT NULL DEFAULT false;
         ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "affiliate_commission_type" varchar(20);
@@ -75,6 +80,8 @@ let CouponService = class CouponService {
         }
     }
     async listAllForAdmin() {
+        const customerUser = (0, drizzle_orm_1.aliasedTable)(schema_1.users, 'customer_user');
+        const beneficiaryUser = (0, drizzle_orm_1.aliasedTable)(schema_1.users, 'beneficiary_user');
         const rows = await this.db
             .select({
             id: schema_1.coupons.id,
@@ -88,6 +95,8 @@ let CouponService = class CouponService {
             firstNOrders: schema_1.coupons.firstNOrders,
             isActive: schema_1.coupons.isActive,
             vendorId: schema_1.coupons.vendorId,
+            customerId: schema_1.coupons.customerId,
+            sourceOrderId: schema_1.coupons.sourceOrderId,
             beneficiaryUserId: schema_1.coupons.beneficiaryUserId,
             showInApp: schema_1.coupons.showInApp,
             affiliateCommissionType: schema_1.coupons.affiliateCommissionType,
@@ -98,19 +107,30 @@ let CouponService = class CouponService {
             startsAt: schema_1.coupons.startsAt,
             expiresAt: schema_1.coupons.expiresAt,
             createdAt: schema_1.coupons.createdAt,
-            beneficiaryName: schema_1.users.name,
-            beneficiaryPhone: schema_1.users.phone,
-            beneficiaryRole: schema_1.users.role,
+            customerName: customerUser.name,
+            customerPhone: customerUser.phone,
+            customerEmail: customerUser.email,
+            vendorBusinessName: schema_1.vendors.businessName,
+            vendorOwnerName: schema_1.vendors.ownerName,
+            beneficiaryName: beneficiaryUser.name,
+            beneficiaryPhone: beneficiaryUser.phone,
+            beneficiaryRole: beneficiaryUser.role,
         })
             .from(schema_1.coupons)
-            .leftJoin(schema_1.users, (0, drizzle_orm_1.eq)(schema_1.coupons.beneficiaryUserId, schema_1.users.id))
+            .leftJoin(schema_1.vendors, (0, drizzle_orm_1.eq)(schema_1.coupons.vendorId, schema_1.vendors.id))
+            .leftJoin(customerUser, (0, drizzle_orm_1.eq)(schema_1.coupons.customerId, customerUser.id))
+            .leftJoin(beneficiaryUser, (0, drizzle_orm_1.eq)(schema_1.coupons.beneficiaryUserId, beneficiaryUser.id))
             .orderBy((0, drizzle_orm_1.desc)(schema_1.coupons.createdAt));
         return rows;
     }
-    async listActive(vendorId) {
-        const condition = vendorId
-            ? (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.coupons.isActive, true), (0, drizzle_orm_1.eq)(schema_1.coupons.showInApp, true), (0, drizzle_orm_1.eq)(schema_1.coupons.discountType, 'free_delivery'), (0, drizzle_orm_1.or)((0, drizzle_orm_1.isNull)(schema_1.coupons.vendorId), (0, drizzle_orm_1.eq)(schema_1.coupons.vendorId, vendorId)))
-            : (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.coupons.isActive, true), (0, drizzle_orm_1.eq)(schema_1.coupons.showInApp, true), (0, drizzle_orm_1.eq)(schema_1.coupons.discountType, 'free_delivery'));
+    async listActive(vendorId, customerId) {
+        const vendorCondition = vendorId
+            ? (0, drizzle_orm_1.or)((0, drizzle_orm_1.isNull)(schema_1.coupons.vendorId), (0, drizzle_orm_1.eq)(schema_1.coupons.vendorId, vendorId))
+            : (0, drizzle_orm_1.isNull)(schema_1.coupons.vendorId);
+        const customerCondition = customerId
+            ? (0, drizzle_orm_1.or)((0, drizzle_orm_1.isNull)(schema_1.coupons.customerId), (0, drizzle_orm_1.eq)(schema_1.coupons.customerId, customerId))
+            : (0, drizzle_orm_1.isNull)(schema_1.coupons.customerId);
+        const condition = (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.coupons.isActive, true), (0, drizzle_orm_1.eq)(schema_1.coupons.showInApp, true), vendorCondition, customerCondition);
         const rows = await this.db
             .select()
             .from(schema_1.coupons)
@@ -124,8 +144,8 @@ let CouponService = class CouponService {
                 return false;
             return true;
         });
-        const limited = active.slice(0, 3);
-        return limited.map((c) => ({ id: c.id, ...toPublicCoupon(c) }));
+        const limited = active.slice(0, 20);
+        return limited.map(toPublicCoupon);
     }
     async create(dto) {
         const cleanCode = dto.code.trim().toUpperCase();
@@ -135,6 +155,13 @@ let CouponService = class CouponService {
         const [existing] = await this.db.select().from(schema_1.coupons).where((0, drizzle_orm_1.eq)(schema_1.coupons.code, cleanCode));
         if (existing) {
             throw new common_1.BadRequestException(`Coupon with code ${cleanCode} already exists`);
+        }
+        let calculatedExpiresAt = null;
+        if (dto.expiresAt) {
+            calculatedExpiresAt = new Date(dto.expiresAt);
+        }
+        else if (dto.validityDays && dto.validityDays > 0) {
+            calculatedExpiresAt = new Date(Date.now() + dto.validityDays * 86400000);
         }
         const [created] = await this.db
             .insert(schema_1.coupons)
@@ -149,6 +176,8 @@ let CouponService = class CouponService {
             firstNOrders: dto.firstNOrders ?? null,
             isActive: dto.isActive ?? true,
             vendorId: dto.vendorId ?? null,
+            customerId: dto.customerId ?? null,
+            sourceOrderId: dto.sourceOrderId ?? null,
             beneficiaryUserId: dto.beneficiaryUserId ?? null,
             showInApp: dto.showInApp ?? false,
             affiliateCommissionType: dto.affiliateCommissionType ?? null,
@@ -156,7 +185,7 @@ let CouponService = class CouponService {
             maxUsesPerUser: dto.maxUsesPerUser ?? null,
             maxTotalUses: dto.maxTotalUses ?? null,
             startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
-            expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+            expiresAt: calculatedExpiresAt,
         })
             .returning();
         return created;
@@ -187,6 +216,10 @@ let CouponService = class CouponService {
             updates.isActive = dto.isActive;
         if (dto.vendorId !== undefined)
             updates.vendorId = dto.vendorId;
+        if (dto.customerId !== undefined)
+            updates.customerId = dto.customerId;
+        if (dto.sourceOrderId !== undefined)
+            updates.sourceOrderId = dto.sourceOrderId;
         if (dto.beneficiaryUserId !== undefined)
             updates.beneficiaryUserId = dto.beneficiaryUserId;
         if (dto.showInApp !== undefined)
@@ -201,8 +234,12 @@ let CouponService = class CouponService {
             updates.maxTotalUses = dto.maxTotalUses;
         if (dto.startsAt !== undefined)
             updates.startsAt = dto.startsAt ? new Date(dto.startsAt) : null;
-        if (dto.expiresAt !== undefined)
+        if (dto.validityDays !== undefined) {
+            updates.expiresAt = dto.validityDays ? new Date(Date.now() + dto.validityDays * 86400000) : null;
+        }
+        else if (dto.expiresAt !== undefined) {
             updates.expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
+        }
         const [updated] = await this.db
             .update(schema_1.coupons)
             .set(updates)
@@ -263,6 +300,14 @@ let CouponService = class CouponService {
         }
         if (coupon.vendorId && coupon.vendorId !== ctx.vendorId) {
             return { valid: false, message: 'Coupon is not valid for this vendor', discount: 0 };
+        }
+        if (coupon.customerId) {
+            if (!ctx.userId) {
+                return { valid: false, message: 'Please log in to use this coupon', discount: 0 };
+            }
+            if (coupon.customerId !== ctx.userId) {
+                return { valid: false, message: 'This coupon is valid only for a specific customer', discount: 0 };
+            }
         }
         if (ctx.subtotal < coupon.minOrderValue) {
             return {

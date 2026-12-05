@@ -256,7 +256,20 @@ export class PaymentService {
     if (payment.provider === 'cod') {
       throw new BadRequestException('This order is cash on delivery — nothing to confirm online');
     }
+    if (payment.status === 'paid') {
+      return payment;
+    }
     if (payment.status !== 'pending') {
+      if (payment.status === 'failed') {
+        const [updated] = await this.db
+          .update(payments)
+          .set({ status: 'paid', updatedAt: new Date() })
+          .where(eq(payments.id, payment.id))
+          .returning();
+        await this.setOrderPaymentStatus(type, orderId, 'paid', 'upi');
+        this.paymentSatisfied$.next({ type, orderId });
+        return updated;
+      }
       throw new BadRequestException(`Payment is already "${payment.status}" — nothing to confirm`);
     }
 
@@ -382,10 +395,21 @@ export class PaymentService {
     return this.enrichForAdmin(rows);
   }
 
+  async listFailedForAdmin() {
+    const rows = await this.db
+      .select()
+      .from(payments)
+      .where(and(eq(payments.status, 'failed'), eq(payments.provider, 'upi_deeplink')))
+      .orderBy(desc(payments.createdAt))
+      .limit(50);
+    return this.enrichForAdmin(rows);
+  }
+
   async reconcile(paymentId: string, adminUserId: string, status: 'paid' | 'failed') {
     const [payment] = await this.db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!payment) throw new NotFoundException('Payment not found');
-    if (payment.status !== 'pending') {
+    if (payment.status === status) return payment;
+    if (payment.status !== 'pending' && payment.status !== 'failed') {
       throw new BadRequestException(`Payment is already "${payment.status}" — nothing to reconcile`);
     }
 

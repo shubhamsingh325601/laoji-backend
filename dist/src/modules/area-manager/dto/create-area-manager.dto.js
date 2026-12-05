@@ -16,6 +16,8 @@ class CreateAreaManagerDto {
     email;
     phone;
     pincode;
+    password;
+    serviceAreaId;
     isActive;
 }
 exports.CreateAreaManagerDto = CreateAreaManagerDto;
@@ -39,6 +41,16 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
 ], CreateAreaManagerDto.prototype, "pincode", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateAreaManagerDto.prototype, "password", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateAreaManagerDto.prototype, "serviceAreaId", void 0);
 __decorate([
     (0, class_validator_1.IsBoolean)(),
     (0, class_validator_1.IsOptional)(),

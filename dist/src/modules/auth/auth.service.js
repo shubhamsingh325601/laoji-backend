@@ -136,18 +136,119 @@ let AuthService = class AuthService {
                 .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.ilike)(schema_1.users.email, 'owner@laojionline.com'), (0, drizzle_orm_1.eq)(schema_1.users.role, 'admin')))
                 .limit(1);
         }
-        if (!user || !user.passwordHash) {
-            throw new common_1.UnauthorizedException('Invalid email or password');
+        if (user && user.passwordHash) {
+            if (user.status !== 'active') {
+                throw new common_1.UnauthorizedException('This account has been suspended');
+            }
+            const matches = await bcrypt.compare(password, user.passwordHash);
+            if (matches) {
+                const tokens = await this.issueTokens(user.id, user.role);
+                return { tokens, userId: user.id, role: user.role };
+            }
         }
-        if (user.status !== 'active') {
-            throw new common_1.UnauthorizedException('This account has been suspended');
+        const [manager] = await this.db
+            .select()
+            .from(schema_1.areaManagers)
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.areaManagers.email, trimmedInput), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, trimmedInput)), (0, drizzle_orm_1.eq)(schema_1.areaManagers.isActive, true)))
+            .limit(1);
+        if (manager && manager.passwordHash) {
+            const matches = await bcrypt.compare(password, manager.passwordHash);
+            if (matches) {
+                let [managerUser] = await this.db
+                    .select()
+                    .from(schema_1.users)
+                    .where((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.users.email, manager.email), (0, drizzle_orm_1.eq)(schema_1.users.phone, manager.phone)))
+                    .limit(1);
+                if (!managerUser) {
+                    [managerUser] = await this.db
+                        .insert(schema_1.users)
+                        .values({
+                        name: manager.name,
+                        email: manager.email,
+                        phone: manager.phone,
+                        role: 'area_manager',
+                        status: 'active',
+                        passwordHash: manager.passwordHash,
+                    })
+                        .returning();
+                }
+                else if (managerUser.role !== 'area_manager' && managerUser.role !== 'admin') {
+                    await this.db
+                        .update(schema_1.users)
+                        .set({ role: 'area_manager', passwordHash: manager.passwordHash })
+                        .where((0, drizzle_orm_1.eq)(schema_1.users.id, managerUser.id));
+                }
+                const tokens = await this.issueTokens(managerUser.id, 'area_manager');
+                return {
+                    tokens,
+                    userId: managerUser.id,
+                    role: 'area_manager',
+                    areaManager: {
+                        id: manager.id,
+                        name: manager.name,
+                        email: manager.email,
+                        phone: manager.phone,
+                        pincode: manager.pincode,
+                        serviceAreaId: manager.serviceAreaId,
+                    },
+                };
+            }
         }
-        const matches = await bcrypt.compare(password, user.passwordHash);
+        throw new common_1.UnauthorizedException('Invalid email or password');
+    }
+    async areaManagerLogin(identifier, password) {
+        const trimmedInput = identifier.trim().toLowerCase();
+        const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
+        const [manager] = await this.db
+            .select()
+            .from(schema_1.areaManagers)
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.areaManagers.email, trimmedInput), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, trimmedInput)), (0, drizzle_orm_1.eq)(schema_1.areaManagers.isActive, true)))
+            .limit(1);
+        if (!manager || !manager.passwordHash) {
+            throw new common_1.UnauthorizedException('Invalid Area Manager email, phone or password');
+        }
+        const matches = await bcrypt.compare(password, manager.passwordHash);
         if (!matches) {
-            throw new common_1.UnauthorizedException('Invalid email or password');
+            throw new common_1.UnauthorizedException('Invalid Area Manager email, phone or password');
         }
-        const tokens = await this.issueTokens(user.id, user.role);
-        return { tokens, userId: user.id, role: user.role };
+        let [managerUser] = await this.db
+            .select()
+            .from(schema_1.users)
+            .where((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.users.email, manager.email), (0, drizzle_orm_1.eq)(schema_1.users.phone, manager.phone)))
+            .limit(1);
+        if (!managerUser) {
+            [managerUser] = await this.db
+                .insert(schema_1.users)
+                .values({
+                name: manager.name,
+                email: manager.email,
+                phone: manager.phone,
+                role: 'area_manager',
+                status: 'active',
+                passwordHash: manager.passwordHash,
+            })
+                .returning();
+        }
+        else {
+            await this.db
+                .update(schema_1.users)
+                .set({ role: 'area_manager', passwordHash: manager.passwordHash })
+                .where((0, drizzle_orm_1.eq)(schema_1.users.id, managerUser.id));
+        }
+        const tokens = await this.issueTokens(managerUser.id, 'area_manager');
+        return {
+            tokens,
+            userId: managerUser.id,
+            role: 'area_manager',
+            areaManager: {
+                id: manager.id,
+                name: manager.name,
+                email: manager.email,
+                phone: manager.phone,
+                pincode: manager.pincode,
+                serviceAreaId: manager.serviceAreaId,
+            },
+        };
     }
     async customerLogin(phone, password, deviceId) {
         const cleanPhone = phone.trim().replace(/^(\+91|0)/, '');
@@ -507,12 +608,45 @@ let AuthService = class AuthService {
         const tokens = await this.issueTokens(userId, 'vendor');
         return { tokens, userId, role: 'vendor', vendor: vendorRecord };
     }
-    async requestForgotPassword(phone, role = 'vendor') {
-        const trimmedPhone = phone.trim();
+    async requestForgotPassword(phoneOrEmail, role = 'vendor') {
+        const trimmedInput = phoneOrEmail.trim().toLowerCase();
+        const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
+        if (role === 'area_manager') {
+            const [manager] = await this.db
+                .select()
+                .from(schema_1.areaManagers)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.areaManagers.email, trimmedInput), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, trimmedInput)), (0, drizzle_orm_1.eq)(schema_1.areaManagers.isActive, true)))
+                .limit(1);
+            if (!manager) {
+                throw new common_1.NotFoundException('No active Area Manager account found with this email or mobile');
+            }
+            const testMode = this.config.get('NODE_ENV') !== 'production' ||
+                this.config.get('OTP_TEST_MODE') === true;
+            const code = testMode ? '123456' : String((0, crypto_1.randomInt)(0, 1_000_000)).padStart(6, '0');
+            const codeHash = await bcrypt.hash(code, 10);
+            await this.db.insert(schema_1.otpCodes).values({
+                phone: manager.phone,
+                purpose: `reset_password:area_manager`,
+                codeHash,
+                expiresAt: new Date(Date.now() + OTP_TTL_MS),
+            });
+            if (this.notifications && manager.email) {
+                this.notifications
+                    .sendDirectEmail(manager.email, {
+                    subject: 'Laoji Area Manager — Password Reset Verification Code',
+                    html: `<p>Your password reset code is: <strong>${code}</strong></p><p>Valid for 5 minutes.</p>`,
+                })
+                    .catch(() => { });
+            }
+            return {
+                message: `Password reset verification code dispatched to ${manager.email}`,
+                ...(testMode ? { devOtp: code } : {}),
+            };
+        }
         const [user] = await this.db
             .select()
             .from(schema_1.users)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.users.phone, trimmedPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.users.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
             .limit(1);
         if (!user) {
             throw new common_1.NotFoundException('No account found with this phone number');
@@ -522,7 +656,7 @@ let AuthService = class AuthService {
         const code = testMode ? '123456' : String((0, crypto_1.randomInt)(0, 1_000_000)).padStart(6, '0');
         const codeHash = await bcrypt.hash(code, 10);
         await this.db.insert(schema_1.otpCodes).values({
-            phone: trimmedPhone,
+            phone: cleanPhone,
             purpose: `reset_password:${role}`,
             codeHash,
             expiresAt: new Date(Date.now() + OTP_TTL_MS),
@@ -532,12 +666,75 @@ let AuthService = class AuthService {
             ...(testMode ? { devOtp: code } : {}),
         };
     }
-    async resetPasswordWithOtp(phone, code, newPassword, role = 'vendor') {
-        const trimmedPhone = phone.trim();
+    async resetPasswordWithOtp(phoneOrEmail, code, newPassword, role = 'vendor') {
+        const trimmedInput = phoneOrEmail.trim().toLowerCase();
+        const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
+        if (role === 'area_manager') {
+            const [manager] = await this.db
+                .select()
+                .from(schema_1.areaManagers)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.areaManagers.email, trimmedInput), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.areaManagers.phone, trimmedInput)), (0, drizzle_orm_1.eq)(schema_1.areaManagers.isActive, true)))
+                .limit(1);
+            if (!manager) {
+                throw new common_1.NotFoundException('Area Manager account not found');
+            }
+            const [otp] = await this.db
+                .select()
+                .from(schema_1.otpCodes)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.otpCodes.phone, manager.phone), (0, drizzle_orm_1.eq)(schema_1.otpCodes.purpose, `reset_password:area_manager`), (0, drizzle_orm_1.isNull)(schema_1.otpCodes.consumedAt), (0, drizzle_orm_1.gt)(schema_1.otpCodes.expiresAt, new Date())))
+                .orderBy((0, drizzle_orm_1.desc)(schema_1.otpCodes.createdAt))
+                .limit(1);
+            if (!otp) {
+                throw new common_1.BadRequestException('Verification code expired or not found. Please request a new one.');
+            }
+            if (otp.attemptCount >= OTP_MAX_ATTEMPTS) {
+                throw new common_1.BadRequestException('Too many incorrect attempts — please request a new code');
+            }
+            const matches = await bcrypt.compare(code, otp.codeHash);
+            if (!matches) {
+                await this.db
+                    .update(schema_1.otpCodes)
+                    .set({ attemptCount: otp.attemptCount + 1 })
+                    .where((0, drizzle_orm_1.eq)(schema_1.otpCodes.id, otp.id));
+                throw new common_1.BadRequestException('Incorrect verification code');
+            }
+            await this.db.update(schema_1.otpCodes).set({ consumedAt: new Date() }).where((0, drizzle_orm_1.eq)(schema_1.otpCodes.id, otp.id));
+            const newPasswordHash = await bcrypt.hash(newPassword, 10);
+            await this.db
+                .update(schema_1.areaManagers)
+                .set({ passwordHash: newPasswordHash, updatedAt: new Date() })
+                .where((0, drizzle_orm_1.eq)(schema_1.areaManagers.id, manager.id));
+            let [managerUser] = await this.db
+                .select()
+                .from(schema_1.users)
+                .where((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.users.email, manager.email), (0, drizzle_orm_1.eq)(schema_1.users.phone, manager.phone)))
+                .limit(1);
+            if (!managerUser) {
+                [managerUser] = await this.db
+                    .insert(schema_1.users)
+                    .values({
+                    name: manager.name,
+                    email: manager.email,
+                    phone: manager.phone,
+                    role: 'area_manager',
+                    status: 'active',
+                    passwordHash: newPasswordHash,
+                })
+                    .returning();
+            }
+            else {
+                await this.db
+                    .update(schema_1.users)
+                    .set({ passwordHash: newPasswordHash, role: 'area_manager' })
+                    .where((0, drizzle_orm_1.eq)(schema_1.users.id, managerUser.id));
+            }
+            const tokens = await this.issueTokens(managerUser.id, 'area_manager');
+            return { tokens, userId: managerUser.id, role: 'area_manager', message: 'Password reset successfully' };
+        }
         const [otp] = await this.db
             .select()
             .from(schema_1.otpCodes)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.otpCodes.phone, trimmedPhone), (0, drizzle_orm_1.eq)(schema_1.otpCodes.purpose, `reset_password:${role}`), (0, drizzle_orm_1.isNull)(schema_1.otpCodes.consumedAt), (0, drizzle_orm_1.gt)(schema_1.otpCodes.expiresAt, new Date())))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.otpCodes.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.otpCodes.purpose, `reset_password:${role}`), (0, drizzle_orm_1.isNull)(schema_1.otpCodes.consumedAt), (0, drizzle_orm_1.gt)(schema_1.otpCodes.expiresAt, new Date())))
             .orderBy((0, drizzle_orm_1.desc)(schema_1.otpCodes.createdAt))
             .limit(1);
         if (!otp) {
@@ -558,7 +755,7 @@ let AuthService = class AuthService {
         const [user] = await this.db
             .select()
             .from(schema_1.users)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.users.phone, trimmedPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.users.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
             .limit(1);
         if (!user) {
             throw new common_1.NotFoundException('User account not found');

@@ -12,7 +12,7 @@ export declare class AdminWalletController {
         userName: string;
         userPhone: string | null;
         userEmail: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin";
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         userStatus: "active" | "suspended";
         balance: number;
         totalEarned: number;
@@ -40,7 +40,7 @@ export declare class AdminWalletController {
         createdAt: Date;
         userName: string;
         userPhone: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin";
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
         businessName: string | null;
         vendorId: string | null;
     }[]>;
@@ -50,7 +50,7 @@ export declare class AdminWalletController {
             name: string | null;
             phone: string | null;
             email: string | null;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             status: "active" | "suspended";
         };
         vendor: {
@@ -109,7 +109,7 @@ export declare class AdminWalletController {
             name: string | null;
             phone: string | null;
             email: string | null;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             status: "active" | "suspended";
         } | null;
         wallet: {
@@ -224,7 +224,7 @@ export declare class AdminWalletController {
         userName: string | null;
         userPhone: string | null;
         userEmail: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | null;
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
     }[]>;
     approveRequest(id: string, dto: ProcessWithdrawalDto): Promise<{
         id: string;
@@ -272,7 +272,7 @@ export declare class AdminWalletController {
         userName: string | null;
         userPhone: string | null;
         userEmail: string | null;
-        userRole: "customer" | "vendor" | "delivery_partner" | "admin";
+        userRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
     }[]>;
     restoreScratchCard(id: string, dto: RestoreScratchCardDto): Promise<{
         id: string;
@@ -377,5 +377,7 @@ export declare class AdminWalletController {
         scratchCardsExpired: number;
         walletCreditsExpired: number;
         totalWalletAmountExpired: number;
+        couponsExpired: number;
+        remindersSent: number;
     }>;
 }

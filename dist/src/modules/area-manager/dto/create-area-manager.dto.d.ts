@@ -3,5 +3,7 @@ export declare class CreateAreaManagerDto {
     email: string;
     phone: string;
     pincode?: string;
+    password?: string;
+    serviceAreaId?: string;
     isActive?: boolean;
 }

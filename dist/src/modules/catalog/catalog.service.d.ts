@@ -207,11 +207,13 @@ export declare class CatalogService {
         id: string;
         businessName: string;
         type: "grocery" | "restaurant" | "both";
+        phone: string;
     }[]>;
     listRestaurantsBasic(): Promise<{
         id: string;
         name: string;
         vendorId: string;
+        phone: string;
     }[]>;
     listMenuItemsBasic(): Promise<{
         id: string;
@@ -2964,6 +2966,7 @@ export declare class CatalogService {
         email: string | null;
         type: "grocery" | "restaurant" | "both";
         businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -3001,6 +3004,7 @@ export declare class CatalogService {
             email: string | null;
             type: "grocery" | "restaurant" | "both";
             businessType: string;
+            businessTypes: string[];
             shopAddress: string | null;
             gstNumber: string | null;
             aadhaarNumber: string | null;
@@ -3044,6 +3048,8 @@ export declare class CatalogService {
         phone: string | null;
         email: string | null;
         type: "grocery" | "restaurant" | "both";
+        businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -3155,6 +3161,8 @@ export declare class CatalogService {
         phone: string;
         email: string | null;
         type: "grocery" | "restaurant" | "both";
+        businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -3187,6 +3195,7 @@ export declare class CatalogService {
         email: string | null;
         type: "grocery" | "restaurant" | "both";
         businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -3224,6 +3233,7 @@ export declare class CatalogService {
             email: string | null;
             type: "grocery" | "restaurant" | "both";
             businessType: string;
+            businessTypes: string[];
             shopAddress: string | null;
             gstNumber: string | null;
             aadhaarNumber: string | null;
@@ -3267,6 +3277,8 @@ export declare class CatalogService {
         phone: string | null;
         email: string | null;
         type: "grocery" | "restaurant" | "both";
+        businessType: string;
+        businessTypes: string[];
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;

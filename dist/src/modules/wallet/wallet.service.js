@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var WalletService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WalletService = exports.DEFAULT_WALLET_AMOUNT_EXPIRY_DAYS = exports.DEFAULT_SCRATCH_CARD_EXPIRY_DAYS = exports.DEFAULT_REFERRAL_REWARD_MAX = exports.DEFAULT_REFERRAL_REWARD_PCT = void 0;
 exports.calcReferralReward = calcReferralReward;
@@ -32,9 +33,10 @@ function calcReferralReward(orderSubtotal, pct, maxAmount = Infinity) {
     const reward = Math.round(((orderSubtotal * pct) / 100) * 100) / 100;
     return Math.min(reward, maxAmount);
 }
-let WalletService = class WalletService {
+let WalletService = WalletService_1 = class WalletService {
     db;
     notifications;
+    logger = new common_1.Logger(WalletService_1.name);
     constructor(db, notifications) {
         this.db = db;
         this.notifications = notifications;
@@ -193,13 +195,161 @@ let WalletService = class WalletService {
         }
         return { expiredCount: overdueList.length, totalExpiredAmount };
     }
+    async expireOldCoupons() {
+        const expired = await this.db
+            .update(schema_1.coupons)
+            .set({ isActive: false })
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.coupons.isActive, true), (0, drizzle_orm_1.isNotNull)(schema_1.coupons.expiresAt), (0, drizzle_orm_1.lt)(schema_1.coupons.expiresAt, new Date())))
+            .returning({ id: schema_1.coupons.id });
+        return expired.length;
+    }
+    async sendApproachingExpiryNotifications() {
+        let sentCount = 0;
+        const now = new Date();
+        try {
+            const activeCards = await this.db
+                .select({
+                id: schema_1.scratchCards.id,
+                userId: schema_1.scratchCards.userId,
+                expiresAt: schema_1.scratchCards.expiresAt,
+            })
+                .from(schema_1.scratchCards)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.scratchCards.status, 'unscratched'), (0, drizzle_orm_1.isNotNull)(schema_1.scratchCards.expiresAt), (0, drizzle_orm_1.gt)(schema_1.scratchCards.expiresAt, now)));
+            for (const card of activeCards) {
+                if (!card.expiresAt)
+                    continue;
+                const msRemaining = card.expiresAt.getTime() - now.getTime();
+                const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+                if (daysRemaining === 5 || daysRemaining === 1) {
+                    const template = daysRemaining === 1 ? 'scratch_card_expiring_1d' : 'scratch_card_expiring_5d';
+                    const [alreadySent] = await this.db
+                        .select({ id: schema_1.notificationLog.id })
+                        .from(schema_1.notificationLog)
+                        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notificationLog.userId, card.userId), (0, drizzle_orm_1.eq)(schema_1.notificationLog.template, template), (0, drizzle_orm_1.sql) `${schema_1.notificationLog.payloadJson}->>'scratchCardId' = ${card.id}`))
+                        .limit(1);
+                    if (!alreadySent) {
+                        this.notifications.notifyPush(card.userId, template, {
+                            title: daysRemaining === 1 ? '⚠️ Final Day: Scratch Card Expiring!' : '⏰ Scratch Card Expiring in 5 Days!',
+                            body: daysRemaining === 1
+                                ? 'Your ₹1–₹5 scratch card expires in 24 hours. Scratch it now to claim your wallet cashback!'
+                                : 'Your ₹1–₹5 scratch card expires in 5 days. Don\'t forget to scratch and claim your reward!',
+                            data: {
+                                scratchCardId: card.id,
+                                daysRemaining: String(daysRemaining),
+                                type: 'scratch_card_reminder',
+                            },
+                        });
+                        sentCount += 1;
+                    }
+                }
+            }
+        }
+        catch (err) {
+            this.logger.error('Failed to send scratch card expiry reminders', err);
+        }
+        try {
+            const activeCoupons = await this.db
+                .select({
+                id: schema_1.coupons.id,
+                code: schema_1.coupons.code,
+                discountType: schema_1.coupons.discountType,
+                discountValue: schema_1.coupons.discountValue,
+                customerId: schema_1.coupons.customerId,
+                expiresAt: schema_1.coupons.expiresAt,
+            })
+                .from(schema_1.coupons)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.coupons.isActive, true), (0, drizzle_orm_1.isNotNull)(schema_1.coupons.customerId), (0, drizzle_orm_1.isNotNull)(schema_1.coupons.expiresAt), (0, drizzle_orm_1.gt)(schema_1.coupons.expiresAt, now)));
+            for (const coupon of activeCoupons) {
+                if (!coupon.expiresAt || !coupon.customerId)
+                    continue;
+                const msRemaining = coupon.expiresAt.getTime() - now.getTime();
+                const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+                if (daysRemaining === 5 || daysRemaining === 1) {
+                    const template = daysRemaining === 1 ? 'coupon_expiring_1d' : 'coupon_expiring_5d';
+                    const [alreadySent] = await this.db
+                        .select({ id: schema_1.notificationLog.id })
+                        .from(schema_1.notificationLog)
+                        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notificationLog.userId, coupon.customerId), (0, drizzle_orm_1.eq)(schema_1.notificationLog.template, template), (0, drizzle_orm_1.sql) `${schema_1.notificationLog.payloadJson}->>'couponId' = ${coupon.id}`))
+                        .limit(1);
+                    if (!alreadySent) {
+                        const discountLabel = coupon.discountType === 'percentage'
+                            ? `${coupon.discountValue}% OFF`
+                            : `₹${coupon.discountValue} OFF`;
+                        this.notifications.notifyPush(coupon.customerId, template, {
+                            title: daysRemaining === 1
+                                ? `⚠️ Last Chance: ${coupon.code} Expires Tomorrow!`
+                                : `🎟️ Coupon ${coupon.code} Expiring in 5 Days!`,
+                            body: daysRemaining === 1
+                                ? `Your exclusive ${discountLabel} coupon "${coupon.code}" expires in 24 hours. Apply it on your next order before it expires!`
+                                : `Your ${discountLabel} coupon "${coupon.code}" expires in 5 days. Tap to use it on your next order!`,
+                            data: {
+                                couponId: coupon.id,
+                                couponCode: coupon.code,
+                                daysRemaining: String(daysRemaining),
+                                type: 'coupon_reminder',
+                            },
+                        });
+                        sentCount += 1;
+                    }
+                }
+            }
+        }
+        catch (err) {
+            this.logger.error('Failed to send coupon expiry reminders', err);
+        }
+        try {
+            const activeCredits = await this.db
+                .select({
+                id: schema_1.walletTransactions.id,
+                userId: schema_1.walletTransactions.userId,
+                remainingAmount: schema_1.walletTransactions.remainingAmount,
+                expiresAt: schema_1.walletTransactions.expiresAt,
+            })
+                .from(schema_1.walletTransactions)
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.gt)(schema_1.walletTransactions.amount, 0), (0, drizzle_orm_1.gt)(schema_1.walletTransactions.remainingAmount, 0), (0, drizzle_orm_1.eq)(schema_1.walletTransactions.status, 'completed'), (0, drizzle_orm_1.isNotNull)(schema_1.walletTransactions.expiresAt), (0, drizzle_orm_1.gt)(schema_1.walletTransactions.expiresAt, now)));
+            for (const credit of activeCredits) {
+                if (!credit.expiresAt || !credit.remainingAmount || credit.remainingAmount <= 0)
+                    continue;
+                const msRemaining = credit.expiresAt.getTime() - now.getTime();
+                const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+                if (daysRemaining === 5 || daysRemaining === 1) {
+                    const template = daysRemaining === 1 ? 'wallet_credit_expiring_1d' : 'wallet_credit_expiring_5d';
+                    const [alreadySent] = await this.db
+                        .select({ id: schema_1.notificationLog.id })
+                        .from(schema_1.notificationLog)
+                        .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notificationLog.userId, credit.userId), (0, drizzle_orm_1.eq)(schema_1.notificationLog.template, template), (0, drizzle_orm_1.sql) `${schema_1.notificationLog.payloadJson}->>'creditId' = ${credit.id}`))
+                        .limit(1);
+                    if (!alreadySent) {
+                        this.notifications.notifyPush(credit.userId, template, {
+                            title: daysRemaining === 1 ? '⚠️ Wallet Balance Expiring Soon!' : '💰 Wallet Balance Expiring in 5 Days!',
+                            body: `₹${credit.remainingAmount} in your Laoji Wallet expires in ${daysRemaining} day(s). Use it on your next order before it expires!`,
+                            data: {
+                                creditId: credit.id,
+                                daysRemaining: String(daysRemaining),
+                                type: 'wallet_credit_reminder',
+                            },
+                        });
+                        sentCount += 1;
+                    }
+                }
+            }
+        }
+        catch (err) {
+            this.logger.error('Failed to send wallet credit expiry reminders', err);
+        }
+        return sentCount;
+    }
     async processAllExpirations() {
         const cardsExpired = await this.expireOldScratchCards();
         const walletRes = await this.expireOldWalletAmounts();
+        const couponsExpired = await this.expireOldCoupons();
+        const remindersSent = await this.sendApproachingExpiryNotifications();
         return {
             scratchCardsExpired: cardsExpired,
             walletCreditsExpired: walletRes.expiredCount,
             totalWalletAmountExpired: walletRes.totalExpiredAmount,
+            couponsExpired,
+            remindersSent,
         };
     }
     async deductWalletFifo(txDb, userId, debitAmount) {
@@ -1340,7 +1490,7 @@ let WalletService = class WalletService {
     }
 };
 exports.WalletService = WalletService;
-exports.WalletService = WalletService = __decorate([
+exports.WalletService = WalletService = WalletService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, common_1.Inject)(database_module_1.DRIZZLE)),
     __metadata("design:paramtypes", [Object, notification_service_1.NotificationService])

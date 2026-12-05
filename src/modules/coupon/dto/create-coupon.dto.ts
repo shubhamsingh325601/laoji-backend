@@ -44,6 +44,22 @@ export class CreateCouponDto {
   @IsUUID()
   vendorId?: string;
 
+  // If set, this coupon only applies to this specific customer (null = all customers)
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  // Optional source order UUID if created as an order reward
+  @IsOptional()
+  @IsUUID()
+  sourceOrderId?: string;
+
+  // Validity period in days from creation (convenience shortcut instead of expiresAt)
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  validityDays?: number;
+
   // Person / creator / vendor who owns this coupon and earns commission
   @IsOptional()
   @IsUUID()

@@ -87,6 +87,17 @@ export declare class PaymentService {
         customerPhone: string;
         createdAt: Date;
     }[]>;
+    listFailedForAdmin(): Promise<{
+        id: string;
+        type: OrderType;
+        orderId: string;
+        orderCode: string;
+        provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+        amount: number;
+        upiDeepLink: string | null;
+        customerPhone: string;
+        createdAt: Date;
+    }[]>;
     reconcile(paymentId: string, adminUserId: string, status: 'paid' | 'failed'): Promise<{
         id: string;
         groceryOrderId: string | null;
@@ -125,6 +136,12 @@ export declare class PaymentService {
         reconciledAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
+    }>;
+    buildTestLink(amount: number): Promise<{
+        upiDeepLink: string;
+        amount: number;
+        upiId: string;
+        payeeName: string;
     }>;
     getPaymentSettings(): Promise<{
         upiId: string;

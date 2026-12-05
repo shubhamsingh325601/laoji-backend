@@ -8,6 +8,7 @@ export declare class UpiDeepLinkProvider implements PaymentProvider {
     private readonly db?;
     constructor(config: ConfigService, db?: Db | undefined);
     initiate({ orderId, amount }: PaymentInitiateParams): Promise<PaymentInitiateResult>;
+    buildLink(orderId: string, amount: number, note: string): Promise<string>;
     verify(_params: PaymentVerifyParams): Promise<PaymentVerifyResult>;
     refund(_params: PaymentRefundParams): Promise<PaymentRefundResult>;
 }

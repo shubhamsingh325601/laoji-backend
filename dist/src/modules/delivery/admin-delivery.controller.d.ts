@@ -32,7 +32,7 @@ export declare class AdminDeliveryController {
         kycDocuments: {
             id: string;
             userId: string;
-            role: "customer" | "vendor" | "delivery_partner" | "admin";
+            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
             docType: string;
             secureUrl: string;
             publicId: string;
@@ -52,6 +52,7 @@ export declare class AdminDeliveryController {
         email: string | null;
         id: string;
         createdAt: Date;
+        updatedAt: Date;
         userId: string;
         aadhaarNumber: string | null;
         bankAccount: string | null;
@@ -65,7 +66,6 @@ export declare class AdminDeliveryController {
         isOnline: boolean;
         currentLat: number | null;
         currentLng: number | null;
-        updatedAt: Date;
     }>;
     update(id: string, dto: UpdateAdminDeliveryPartnerDto): Promise<{
         id: string;

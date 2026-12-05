@@ -19,6 +19,7 @@ import type { Db } from '../../config/database.module';
 import { DRIZZLE } from '../../config/database.module';
 import {
   authTokens,
+  areaManagers,
   deliveryPartners,
   foodOrders,
   groceryOrders,
@@ -125,7 +126,7 @@ export class AuthService {
   async adminLogin(
     email: string,
     password: string,
-  ): Promise<{ tokens: TokenPair; userId: string; role: UserRole }> {
+  ): Promise<{ tokens: TokenPair; userId: string; role: UserRole; areaManager?: any }> {
     const trimmedInput = email.trim().toLowerCase();
     const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
 
@@ -160,22 +161,153 @@ export class AuthService {
         .limit(1);
     }
 
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException('Invalid email or password');
+    if (user && user.passwordHash) {
+      if (user.status !== 'active') {
+        throw new UnauthorizedException('This account has been suspended');
+      }
+      const matches = await bcrypt.compare(password, user.passwordHash);
+      if (matches) {
+        const tokens = await this.issueTokens(user.id, user.role);
+        return { tokens, userId: user.id, role: user.role };
+      }
     }
 
-    if (user.status !== 'active') {
-      throw new UnauthorizedException('This account has been suspended');
+    // If not matching admin, check if this is an Area Manager logging in
+    const [manager] = await this.db
+      .select()
+      .from(areaManagers)
+      .where(
+        and(
+          or(
+            ilike(areaManagers.email, trimmedInput),
+            eq(areaManagers.phone, cleanPhone),
+            eq(areaManagers.phone, trimmedInput),
+          ),
+          eq(areaManagers.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (manager && manager.passwordHash) {
+      const matches = await bcrypt.compare(password, manager.passwordHash);
+      if (matches) {
+        // Ensure user row exists for authTokens foreign key
+        let [managerUser] = await this.db
+          .select()
+          .from(users)
+          .where(or(ilike(users.email, manager.email), eq(users.phone, manager.phone)))
+          .limit(1);
+
+        if (!managerUser) {
+          [managerUser] = await this.db
+            .insert(users)
+            .values({
+              name: manager.name,
+              email: manager.email,
+              phone: manager.phone,
+              role: 'area_manager',
+              status: 'active',
+              passwordHash: manager.passwordHash,
+            })
+            .returning();
+        } else if (managerUser.role !== 'area_manager' && managerUser.role !== 'admin') {
+          await this.db
+            .update(users)
+            .set({ role: 'area_manager', passwordHash: manager.passwordHash })
+            .where(eq(users.id, managerUser.id));
+        }
+
+        const tokens = await this.issueTokens(managerUser.id, 'area_manager');
+        return {
+          tokens,
+          userId: managerUser.id,
+          role: 'area_manager',
+          areaManager: {
+            id: manager.id,
+            name: manager.name,
+            email: manager.email,
+            phone: manager.phone,
+            pincode: manager.pincode,
+            serviceAreaId: manager.serviceAreaId,
+          },
+        };
+      }
     }
 
-    const matches = await bcrypt.compare(password, user.passwordHash);
+    throw new UnauthorizedException('Invalid email or password');
+  }
 
+  async areaManagerLogin(
+    identifier: string,
+    password: string,
+  ): Promise<{ tokens: TokenPair; userId: string; role: UserRole; areaManager: any }> {
+    const trimmedInput = identifier.trim().toLowerCase();
+    const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
+
+    const [manager] = await this.db
+      .select()
+      .from(areaManagers)
+      .where(
+        and(
+          or(
+            ilike(areaManagers.email, trimmedInput),
+            eq(areaManagers.phone, cleanPhone),
+            eq(areaManagers.phone, trimmedInput),
+          ),
+          eq(areaManagers.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (!manager || !manager.passwordHash) {
+      throw new UnauthorizedException('Invalid Area Manager email, phone or password');
+    }
+
+    const matches = await bcrypt.compare(password, manager.passwordHash);
     if (!matches) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid Area Manager email, phone or password');
     }
 
-    const tokens = await this.issueTokens(user.id, user.role);
-    return { tokens, userId: user.id, role: user.role };
+    // Ensure user row exists for authTokens foreign key
+    let [managerUser] = await this.db
+      .select()
+      .from(users)
+      .where(or(ilike(users.email, manager.email), eq(users.phone, manager.phone)))
+      .limit(1);
+
+    if (!managerUser) {
+      [managerUser] = await this.db
+        .insert(users)
+        .values({
+          name: manager.name,
+          email: manager.email,
+          phone: manager.phone,
+          role: 'area_manager',
+          status: 'active',
+          passwordHash: manager.passwordHash,
+        })
+        .returning();
+    } else {
+      await this.db
+        .update(users)
+        .set({ role: 'area_manager', passwordHash: manager.passwordHash })
+        .where(eq(users.id, managerUser.id));
+    }
+
+    const tokens = await this.issueTokens(managerUser.id, 'area_manager');
+    return {
+      tokens,
+      userId: managerUser.id,
+      role: 'area_manager',
+      areaManager: {
+        id: manager.id,
+        name: manager.name,
+        email: manager.email,
+        phone: manager.phone,
+        pincode: manager.pincode,
+        serviceAreaId: manager.serviceAreaId,
+      },
+    };
   }
 
   async customerLogin(
@@ -613,14 +745,64 @@ export class AuthService {
   }
 
   async requestForgotPassword(
-    phone: string,
+    phoneOrEmail: string,
     role: OtpRole = 'vendor',
   ): Promise<{ message: string; devOtp?: string }> {
-    const trimmedPhone = phone.trim();
+    const trimmedInput = phoneOrEmail.trim().toLowerCase();
+    const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
+
+    if (role === 'area_manager') {
+      const [manager] = await this.db
+        .select()
+        .from(areaManagers)
+        .where(
+          and(
+            or(
+              ilike(areaManagers.email, trimmedInput),
+              eq(areaManagers.phone, cleanPhone),
+              eq(areaManagers.phone, trimmedInput),
+            ),
+            eq(areaManagers.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (!manager) {
+        throw new NotFoundException('No active Area Manager account found with this email or mobile');
+      }
+
+      const testMode =
+        this.config.get<string>('NODE_ENV') !== 'production' ||
+        this.config.get<boolean>('OTP_TEST_MODE') === true;
+      const code = testMode ? '123456' : String(randomInt(0, 1_000_000)).padStart(6, '0');
+      const codeHash = await bcrypt.hash(code, 10);
+
+      await this.db.insert(otpCodes).values({
+        phone: manager.phone,
+        purpose: `reset_password:area_manager`,
+        codeHash,
+        expiresAt: new Date(Date.now() + OTP_TTL_MS),
+      });
+
+      if (this.notifications && manager.email) {
+        this.notifications
+          .sendDirectEmail(manager.email, {
+            subject: 'Laoji Area Manager — Password Reset Verification Code',
+            html: `<p>Your password reset code is: <strong>${code}</strong></p><p>Valid for 5 minutes.</p>`,
+          })
+          .catch(() => {});
+      }
+
+      return {
+        message: `Password reset verification code dispatched to ${manager.email}`,
+        ...(testMode ? { devOtp: code } : {}),
+      };
+    }
+
     const [user] = await this.db
       .select()
       .from(users)
-      .where(and(eq(users.phone, trimmedPhone), eq(users.role, role)))
+      .where(and(eq(users.phone, cleanPhone), eq(users.role, role)))
       .limit(1);
 
     if (!user) {
@@ -634,7 +816,7 @@ export class AuthService {
     const codeHash = await bcrypt.hash(code, 10);
 
     await this.db.insert(otpCodes).values({
-      phone: trimmedPhone,
+      phone: cleanPhone,
       purpose: `reset_password:${role}`,
       codeHash,
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
@@ -647,18 +829,108 @@ export class AuthService {
   }
 
   async resetPasswordWithOtp(
-    phone: string,
+    phoneOrEmail: string,
     code: string,
     newPassword: string,
     role: OtpRole = 'vendor',
   ): Promise<{ tokens: TokenPair; userId: string; role: UserRole; message: string }> {
-    const trimmedPhone = phone.trim();
+    const trimmedInput = phoneOrEmail.trim().toLowerCase();
+    const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
+
+    if (role === 'area_manager') {
+      const [manager] = await this.db
+        .select()
+        .from(areaManagers)
+        .where(
+          and(
+            or(
+              ilike(areaManagers.email, trimmedInput),
+              eq(areaManagers.phone, cleanPhone),
+              eq(areaManagers.phone, trimmedInput),
+            ),
+            eq(areaManagers.isActive, true),
+          ),
+        )
+        .limit(1);
+
+      if (!manager) {
+        throw new NotFoundException('Area Manager account not found');
+      }
+
+      const [otp] = await this.db
+        .select()
+        .from(otpCodes)
+        .where(
+          and(
+            eq(otpCodes.phone, manager.phone),
+            eq(otpCodes.purpose, `reset_password:area_manager`),
+            isNull(otpCodes.consumedAt),
+            gt(otpCodes.expiresAt, new Date()),
+          ),
+        )
+        .orderBy(desc(otpCodes.createdAt))
+        .limit(1);
+
+      if (!otp) {
+        throw new BadRequestException('Verification code expired or not found. Please request a new one.');
+      }
+      if (otp.attemptCount >= OTP_MAX_ATTEMPTS) {
+        throw new BadRequestException('Too many incorrect attempts — please request a new code');
+      }
+
+      const matches = await bcrypt.compare(code, otp.codeHash);
+      if (!matches) {
+        await this.db
+          .update(otpCodes)
+          .set({ attemptCount: otp.attemptCount + 1 })
+          .where(eq(otpCodes.id, otp.id));
+        throw new BadRequestException('Incorrect verification code');
+      }
+
+      await this.db.update(otpCodes).set({ consumedAt: new Date() }).where(eq(otpCodes.id, otp.id));
+
+      const newPasswordHash = await bcrypt.hash(newPassword, 10);
+      await this.db
+        .update(areaManagers)
+        .set({ passwordHash: newPasswordHash, updatedAt: new Date() })
+        .where(eq(areaManagers.id, manager.id));
+
+      // Also ensure user record exists
+      let [managerUser] = await this.db
+        .select()
+        .from(users)
+        .where(or(ilike(users.email, manager.email), eq(users.phone, manager.phone)))
+        .limit(1);
+
+      if (!managerUser) {
+        [managerUser] = await this.db
+          .insert(users)
+          .values({
+            name: manager.name,
+            email: manager.email,
+            phone: manager.phone,
+            role: 'area_manager',
+            status: 'active',
+            passwordHash: newPasswordHash,
+          })
+          .returning();
+      } else {
+        await this.db
+          .update(users)
+          .set({ passwordHash: newPasswordHash, role: 'area_manager' })
+          .where(eq(users.id, managerUser.id));
+      }
+
+      const tokens = await this.issueTokens(managerUser.id, 'area_manager');
+      return { tokens, userId: managerUser.id, role: 'area_manager', message: 'Password reset successfully' };
+    }
+
     const [otp] = await this.db
       .select()
       .from(otpCodes)
       .where(
         and(
-          eq(otpCodes.phone, trimmedPhone),
+          eq(otpCodes.phone, cleanPhone),
           eq(otpCodes.purpose, `reset_password:${role}`),
           isNull(otpCodes.consumedAt),
           gt(otpCodes.expiresAt, new Date()),
@@ -688,7 +960,7 @@ export class AuthService {
     const [user] = await this.db
       .select()
       .from(users)
-      .where(and(eq(users.phone, trimmedPhone), eq(users.role, role)))
+      .where(and(eq(users.phone, cleanPhone), eq(users.role, role)))
       .limit(1);
 
     if (!user) {

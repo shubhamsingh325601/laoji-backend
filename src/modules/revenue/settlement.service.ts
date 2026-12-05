@@ -14,6 +14,8 @@ import {
   walletTransactions,
 } from '../../../drizzle/schema';
 import { WalletService } from '../wallet/wallet.service';
+import { CouponService } from '../coupon/coupon.service';
+import { NotificationService } from '../notification/notification.service';
 import { RiderPayoutService } from './rider-payout.service';
 
 type OrderType = 'grocery' | 'food';
@@ -23,6 +25,8 @@ export class SettlementService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     private readonly wallet: WalletService,
+    private readonly couponService: CouponService,
+    private readonly notifications: NotificationService,
     private readonly riderPayouts: RiderPayoutService,
   ) {}
 
@@ -86,11 +90,15 @@ export class SettlementService {
       await this.confirmAffiliateCommission(order, type, orderId);
     }
 
-    // Reward the customer with a scratch card. Never allowed to break delivery.
+    // Reward the customer based on order value:
+    // - Under ₹100 order: Scratch card ₹1-₹5
+    // - ₹100+ order (< 200): Up to 5% discount coupon for next order
+    // - ₹200+ order (>= 200): Up to 10% discount coupon for next order
+    // Follows the same expiration (e.g. 15 days) configured by admin.
     try {
-      await this.wallet.issueScratchCard(order.customerId, type, orderId);
+      await this.issueCustomerOrderReward(order, type, orderId);
     } catch (err) {
-      console.error('[SettlementService] Failed to issue scratch card on order delivery:', err);
+      console.error('[SettlementService] Failed to issue customer order reward on delivery:', err);
     }
 
     // Pay the referrer if this is their friend's first delivered order. Never allowed to break delivery.
@@ -181,6 +189,87 @@ export class SettlementService {
       }
     } catch (err) {
       console.error('[SettlementService] Failed to credit affiliate commission on order delivery:', err);
+    }
+  }
+
+  private async issueCustomerOrderReward(order: any, type: OrderType, orderId: string) {
+    const subtotal = Number(order.subtotal) || 0;
+    const validityDays = await this.wallet.scratchCardExpiryDays();
+    const expiresAt = new Date(Date.now() + validityDays * 86400000);
+
+    if (subtotal < 100) {
+      // 1. Under ₹100 order: Scratch card ₹1-₹5 (same expiration as handled by admin)
+      const card = await this.wallet.issueScratchCard(order.customerId, type, orderId);
+      if (card) {
+        this.notifications.notifyPush(order.customerId, 'order_scratch_card_earned', {
+          title: '🎉 You earned a Scratch Card!',
+          body: `Scratch now to win ₹1–₹5 in wallet cashback! Valid for ${validityDays} days.`,
+          data: {
+            orderId,
+            orderType: type,
+            scratchCardId: card.id,
+            expiresAt: expiresAt.toISOString(),
+          },
+        });
+      }
+    } else if (subtotal < 200) {
+      // 2. ₹100+ order (< 200): Up to 5% discount coupon on next order with min price ₹100
+      const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const code = `SAVE5-${randomSuffix}`;
+      await this.couponService.create({
+        code,
+        discountType: 'percentage',
+        discountValue: 5,
+        minOrderValue: 100,
+        maxDiscount: 50,
+        description: '5% OFF on your next order (Order reward)',
+        customerId: order.customerId,
+        sourceOrderId: orderId,
+        maxUsesPerUser: 1,
+        isActive: true,
+        showInApp: true,
+        expiresAt: expiresAt.toISOString(),
+      });
+
+      this.notifications.notifyPush(order.customerId, 'order_coupon_reward_5', {
+        title: '🎁 5% OFF Coupon Earned!',
+        body: `Use code ${code} for 5% discount on your next order (Min order ₹100). Valid for ${validityDays} days!`,
+        data: {
+          orderId,
+          orderType: type,
+          couponCode: code,
+          expiresAt: expiresAt.toISOString(),
+        },
+      });
+    } else {
+      // 3. ₹200+ order (>= 200): Up to 10% discount coupon on next order with min price ₹200
+      const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const code = `SAVE10-${randomSuffix}`;
+      await this.couponService.create({
+        code,
+        discountType: 'percentage',
+        discountValue: 10,
+        minOrderValue: 200,
+        maxDiscount: 100,
+        description: '10% OFF on your next order (Order reward)',
+        customerId: order.customerId,
+        sourceOrderId: orderId,
+        maxUsesPerUser: 1,
+        isActive: true,
+        showInApp: true,
+        expiresAt: expiresAt.toISOString(),
+      });
+
+      this.notifications.notifyPush(order.customerId, 'order_coupon_reward_10', {
+        title: '🎁 10% OFF Coupon Earned!',
+        body: `Use code ${code} for 10% discount on your next order (Min order ₹200). Valid for ${validityDays} days!`,
+        data: {
+          orderId,
+          orderType: type,
+          couponCode: code,
+          expiresAt: expiresAt.toISOString(),
+        },
+      });
     }
   }
 

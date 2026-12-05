@@ -47,6 +47,22 @@ export class UpdateCouponDto {
   @IsUUID()
   vendorId?: string | null;
 
+  // If set, updates the customer scope. null clears customer scope (makes all customers).
+  @IsOptional()
+  @IsUUID()
+  customerId?: string | null;
+
+  // Optional source order UUID
+  @IsOptional()
+  @IsUUID()
+  sourceOrderId?: string | null;
+
+  // Validity period in days from now (convenience shortcut)
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  validityDays?: number | null;
+
   @IsOptional()
   @IsUUID()
   beneficiaryUserId?: string | null;

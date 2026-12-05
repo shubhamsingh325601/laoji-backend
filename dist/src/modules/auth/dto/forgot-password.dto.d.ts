@@ -1,10 +1,12 @@
 export declare class ForgotPasswordRequestDto {
-    phone: string;
-    role?: 'vendor' | 'customer' | 'delivery_partner';
+    phone?: string;
+    email?: string;
+    role?: 'vendor' | 'customer' | 'delivery_partner' | 'area_manager';
 }
 export declare class ForgotPasswordResetDto {
-    phone: string;
+    phone?: string;
+    email?: string;
     code: string;
     newPassword: string;
-    role?: 'vendor' | 'customer' | 'delivery_partner';
+    role?: 'vendor' | 'customer' | 'delivery_partner' | 'area_manager';
 }

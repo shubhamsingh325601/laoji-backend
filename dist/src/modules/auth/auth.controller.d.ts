@@ -66,6 +66,13 @@ export declare class AuthController {
         tokens: import("./auth.types").TokenPair;
         userId: string;
         role: import("./auth.types").UserRole;
+        areaManager?: any;
+    }>;
+    areaManagerLogin(dto: AdminLoginDto): Promise<{
+        tokens: import("./auth.types").TokenPair;
+        userId: string;
+        role: import("./auth.types").UserRole;
+        areaManager: any;
     }>;
     vendorLogin(dto: VendorLoginDto): Promise<{
         tokens: import("./auth.types").TokenPair;

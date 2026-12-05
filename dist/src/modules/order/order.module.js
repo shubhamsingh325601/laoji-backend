@@ -17,6 +17,7 @@ const revenue_module_1 = require("../revenue/revenue.module");
 const coupon_module_1 = require("../coupon/coupon.module");
 const vendor_discounts_module_1 = require("../vendor-discounts/vendor-discounts.module");
 const wallet_module_1 = require("../wallet/wallet.module");
+const service_area_module_1 = require("../service-area/service-area.module");
 const order_service_1 = require("./order.service");
 const customer_order_controller_1 = require("./customer-order.controller");
 const vendor_order_controller_1 = require("./vendor-order.controller");
@@ -36,6 +37,7 @@ exports.OrderModule = OrderModule = __decorate([
             coupon_module_1.CouponModule,
             vendor_discounts_module_1.VendorDiscountsModule,
             wallet_module_1.WalletModule,
+            service_area_module_1.ServiceAreaModule,
         ],
         controllers: [customer_order_controller_1.CustomerOrderController, vendor_order_controller_1.VendorOrderController, admin_order_controller_1.AdminOrderController],
         providers: [order_service_1.OrderService],
