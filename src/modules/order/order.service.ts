@@ -1514,8 +1514,6 @@ export class OrderService {
       const { deliveryOtp: _otp, ...rest } = o;
       const cust = customerMap.get(o.customerId);
       const vend = vendorMap.get(o.vendorId);
-<<<<<<< HEAD
-=======
       let walletAmount = Number(o.walletAmount || 0);
       const total = Number(o.total || 0);
       const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
@@ -1534,8 +1532,6 @@ export class OrderService {
         paymentStatus: o.paymentStatus,
         isSplitPayment,
       };
-
->>>>>>> staging
       return {
         ...rest,
         type: 'grocery' as const,
@@ -1545,14 +1541,11 @@ export class OrderService {
         vendorPhone: vend?.phone || '',
         paymentProvider: o.paymentMethod || undefined,
         placedAt: o.createdAt,
-<<<<<<< HEAD
-=======
         walletAmount,
         codAmount,
         upiAmount,
         isSplitPayment,
         paymentBreakdown,
->>>>>>> staging
       };
     });
 
@@ -1560,8 +1553,6 @@ export class OrderService {
       const { deliveryOtp: _otp, ...rest } = o;
       const cust = customerMap.get(o.customerId);
       const restSummary = restaurantMap.get(o.restaurantId);
-<<<<<<< HEAD
-=======
       let walletAmount = Number(o.walletAmount || 0);
       const total = Number(o.total || 0);
       const remaining = Math.max(0, Math.round((total - walletAmount) * 100) / 100);
@@ -1580,8 +1571,6 @@ export class OrderService {
         paymentStatus: o.paymentStatus,
         isSplitPayment,
       };
-
->>>>>>> staging
       return {
         ...rest,
         type: 'food' as const,
@@ -1591,14 +1580,11 @@ export class OrderService {
         vendorPhone: restSummary?.phone || '',
         paymentProvider: o.paymentMethod || undefined,
         placedAt: o.createdAt,
-<<<<<<< HEAD
-=======
         walletAmount,
         codAmount,
         upiAmount,
         isSplitPayment,
         paymentBreakdown,
->>>>>>> staging
       };
     });
 

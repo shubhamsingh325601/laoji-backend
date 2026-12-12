@@ -260,6 +260,7 @@ export class NewCustomerDeliveryService {
     const hit = sorted.find((t, i) => (i === 0 || distanceKm > t.fromKm) && (t.toKm === null || distanceKm <= t.toKm));
     return (hit ?? sorted[sorted.length - 1]).minOrderAmount;
   }
+}
 
 function isMissingFreeThresholdTable(error: unknown): boolean {
   let current = error;
