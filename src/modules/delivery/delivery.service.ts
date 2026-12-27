@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import { randomInt } from 'crypto';
 import type { Db } from '../../config/database.module';
 import { DRIZZLE } from '../../config/database.module';
@@ -961,7 +961,14 @@ export class DeliveryService {
     actor: { role: 'delivery_partner' | 'admin'; userId: string },
   ) {
     const table = type === 'grocery' ? groceryOrders : foodOrders;
-    await this.db.update(table).set({ status: 'delivered' }).where(eq(table.id, orderId));
+    const transitioned = await this.db
+      .update(table)
+      .set({ status: 'delivered' })
+      .where(and(eq(table.id, orderId), ne(table.status, 'delivered')))
+      .returning({ id: table.id });
+    if (!transitioned.length) {
+      return;
+    }
     await this.db.insert(orderStatusHistory).values({
       ...(type === 'grocery' ? { groceryOrderId: orderId } : { foodOrderId: orderId }),
       status: 'delivered',

@@ -755,7 +755,14 @@ let DeliveryService = class DeliveryService {
     }
     async completeDelivery(type, orderId, order, partnerUserId, actor) {
         const table = type === 'grocery' ? schema_1.groceryOrders : schema_1.foodOrders;
-        await this.db.update(table).set({ status: 'delivered' }).where((0, drizzle_orm_1.eq)(table.id, orderId));
+        const transitioned = await this.db
+            .update(table)
+            .set({ status: 'delivered' })
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(table.id, orderId), (0, drizzle_orm_1.ne)(table.status, 'delivered')))
+            .returning({ id: table.id });
+        if (!transitioned.length) {
+            return;
+        }
         await this.db.insert(schema_1.orderStatusHistory).values({
             ...(type === 'grocery' ? { groceryOrderId: orderId } : { foodOrderId: orderId }),
             status: 'delivered',
