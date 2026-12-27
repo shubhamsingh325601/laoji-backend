@@ -54,10 +54,9 @@ export declare class PublicCatalogController {
         name: string;
         status: "active" | "inactive";
         createdAt: Date;
+        description: string | null;
         imageUrl: string | null;
-        description: string | null;
         ownerVendorId: string | null;
-        description: string | null;
         unit: string;
         size: string | null;
         wholesalePrice: number | null;
@@ -202,16 +201,18 @@ export declare class PublicCatalogController {
         available: boolean;
         imageUrl: string | null;
         isVeg?: boolean;
-        stockQty?: number;
         isCustomisable?: boolean;
         variants?: any[];
         addons?: any[];
-        commissionPct?: number;
-        customCommissionPct?: number | null;
-        wholesalePrice?: number | null;
         variantGroupId?: string | null;
         variantLabel?: string | null;
-        sizes?: import("./grocery-sizes.service").AdminGrocerySize[];
+        sizes?: {
+            listingId: string;
+            productId: string;
+            label: string;
+            price: number;
+            isAvailable: boolean;
+        }[] | undefined;
     }[]>;
     search(lat?: string, lng?: string, q?: string): Promise<{
         products: {
@@ -226,10 +227,9 @@ export declare class PublicCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
-            description: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             wholesalePrice: number | null;

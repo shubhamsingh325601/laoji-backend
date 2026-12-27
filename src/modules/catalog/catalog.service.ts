@@ -1796,9 +1796,12 @@ export class CatalogService {
           .select()
           .from(menuItems)
           .where(
-            inArray(
-              menuItems.menuCategoryId,
-              cats.map((c) => c.id),
+            and(
+              inArray(
+                menuItems.menuCategoryId,
+                cats.map((c) => c.id),
+              ),
+              eq(menuItems.isAvailable, true),
             ),
           )
       : [];
@@ -1825,6 +1828,7 @@ export class CatalogService {
           and(
             eq(vendorProducts.vendorId, vendor.id),
             eq(vendorProducts.isAvailable, true),
+            gt(vendorProducts.stockQty, 0),
             eq(products.status, 'active'),
           ),
         );
@@ -1881,30 +1885,32 @@ export class CatalogService {
       ...(distanceKm !== null && vendor
         ? { distanceKm: roundKm(distanceKm), deliversToYou: distanceKm <= vendor.radiusKm }
         : {}),
-      menuCategories: cats.map((cat) => ({
-        ...cat,
-        items: items
-          .filter((i) => i.menuCategoryId === cat.id)
-          .map((item) => {
-            // `isAvailable` here means "orderable right now": the restaurant's
-            // own switch and the item's meal slot. `servedNow` tells a client
-            // which of the two is keeping it off.
-            const servedNow = isServedNow(item.mealSlots, timings, now);
-            const disc = this.vendorDiscounts.calculateItemDiscount(item.price, vendorDiscounts, { menuItemId: item.id });
-            return {
-              ...item,
-              price: disc.price,
-              originalPrice: disc.originalPrice,
-              mrp: disc.discountApplied ? disc.originalPrice : null,
-              offerTag: disc.discountLabel,
-              mealSlots: item.mealSlots ?? [],
-              servedNow,
-              isAvailable: item.isAvailable && servedNow,
-              addons: addons.filter((a) => a.menuItemId === item.id),
-              variants: variants.filter((v) => v.menuItemId === item.id),
-            };
-          }),
-      })),
+      menuCategories: cats
+        .map((cat) => ({
+          ...cat,
+          items: items
+            .filter((i) => i.menuCategoryId === cat.id)
+            .map((item) => {
+              // `isAvailable` here means "orderable right now": the restaurant's
+              // own switch and the item's meal slot. `servedNow` tells a client
+              // which of the two is keeping it off.
+              const servedNow = isServedNow(item.mealSlots, timings, now);
+              const disc = this.vendorDiscounts.calculateItemDiscount(item.price, vendorDiscounts, { menuItemId: item.id });
+              return {
+                ...item,
+                price: disc.price,
+                originalPrice: disc.originalPrice,
+                mrp: disc.discountApplied ? disc.originalPrice : null,
+                offerTag: disc.discountLabel,
+                mealSlots: item.mealSlots ?? [],
+                servedNow,
+                isAvailable: item.isAvailable && servedNow,
+                addons: addons.filter((a) => a.menuItemId === item.id),
+                variants: variants.filter((v) => v.menuItemId === item.id),
+              };
+            }),
+        }))
+        .filter((cat) => cat.items.length > 0),
     };
   }
 
@@ -2926,6 +2932,175 @@ export class CatalogService {
       productCount,
       createdAt: vendor.createdAt,
     };
+  }
+
+  async publicVendorListings(vendorId: string) {
+    let resolvedVendorId = vendorId;
+    let [vendor] = await this.db.select().from(vendors).where(eq(vendors.id, vendorId)).limit(1);
+    if (!vendor) {
+      const [rest] = await this.db.select().from(restaurants).where(eq(restaurants.id, vendorId)).limit(1);
+      if (rest) {
+        resolvedVendorId = rest.vendorId;
+        const [v] = await this.db.select().from(vendors).where(eq(vendors.id, resolvedVendorId)).limit(1);
+        vendor = v;
+      }
+    }
+    if (!vendor || vendor.showInApp === false) {
+      throw new NotFoundException('Store is currently not available');
+    }
+
+    const discounts = await this.vendorDiscounts.getActiveDiscountsForVendor(resolvedVendorId);
+
+    const results: {
+      id: string;
+      itemType: 'grocery' | 'menu_item';
+      productId?: string;
+      name: string;
+      description: string | null;
+      category: string;
+      categoryId?: string | null;
+      price: number;
+      originalPrice?: number;
+      discountedPrice?: number;
+      discountLabel?: string | null;
+      unit: string;
+      available: boolean;
+      imageUrl: string | null;
+      isVeg?: boolean;
+      isCustomisable?: boolean;
+      variants?: any[];
+      addons?: any[];
+      variantGroupId?: string | null;
+      variantLabel?: string | null;
+      sizes?: { listingId: string; productId: string; label: string; price: number; isAvailable: boolean }[];
+    }[] = [];
+
+    // 1. Fetch active, available, in-stock grocery products
+    try {
+      const vProds = await this.db
+        .select({
+          id: vendorProducts.id,
+          price: vendorProducts.price,
+          stockQty: vendorProducts.stockQty,
+          isAvailable: vendorProducts.isAvailable,
+          productId: products.id,
+          name: products.name,
+          description: products.description,
+          unit: products.unit,
+          imageUrl: products.imageUrl,
+          categoryId: categories.id,
+          categoryName: categories.name,
+          variantGroupId: products.variantGroupId,
+          variantLabel: products.variantLabel,
+          attributes: products.attributes,
+        })
+        .from(vendorProducts)
+        .innerJoin(products, eq(vendorProducts.productId, products.id))
+        .leftJoin(categories, eq(products.categoryId, categories.id))
+        .where(
+          and(
+            eq(vendorProducts.vendorId, resolvedVendorId),
+            eq(vendorProducts.isAvailable, true),
+            gt(vendorProducts.stockQty, 0),
+            eq(products.status, 'active'),
+          ),
+        );
+
+      for (const vp of vProds) {
+        const disc = this.vendorDiscounts.calculateItemDiscount(vp.price, discounts, { productId: vp.productId });
+        const rawSizes = this.grocerySizes ? this.grocerySizes.adminSizesFor(vp, vProds) : [];
+        const sizes = rawSizes
+          .filter((s) => s.isAvailable && s.stockQty > 0)
+          .map(({ listingId, productId, label, price, isAvailable }) => ({
+            listingId,
+            productId,
+            label,
+            price,
+            isAvailable,
+          }));
+        results.push({
+          id: vp.id,
+          itemType: 'grocery',
+          productId: vp.productId,
+          name: vp.name,
+          description: vp.description ?? null,
+          category: vp.categoryName ?? 'General',
+          categoryId: vp.categoryId,
+          price: disc.price,
+          originalPrice: vp.price,
+          discountedPrice: disc.discountApplied ? disc.price : undefined,
+          discountLabel: disc.discountLabel ?? null,
+          unit: vp.unit,
+          available: vp.isAvailable,
+          imageUrl: vp.imageUrl ?? null,
+          isVeg: (vp.attributes as any)?.isVeg !== false,
+          variantGroupId: vp.variantGroupId ?? null,
+          variantLabel: vp.variantLabel ?? null,
+          sizes,
+        });
+      }
+    } catch (err) {
+      console.warn('[publicVendorListings] grocery listings query failed:', err);
+    }
+
+    // 2. Fetch available restaurant menu items
+    try {
+      const [restaurant] = await this.db.select().from(restaurants).where(eq(restaurants.vendorId, resolvedVendorId)).limit(1);
+      if (restaurant) {
+        const mItems = await this.db
+          .select({
+            id: menuItems.id,
+            name: menuItems.name,
+            description: menuItems.description,
+            price: menuItems.price,
+            isAvailable: menuItems.isAvailable,
+            imageUrl: menuItems.imageUrl,
+            isVeg: menuItems.isVeg,
+            categoryId: menuCategories.id,
+            categoryName: menuCategories.name,
+          })
+          .from(menuItems)
+          .innerJoin(menuCategories, eq(menuItems.menuCategoryId, menuCategories.id))
+          .where(and(eq(menuCategories.restaurantId, restaurant.id), eq(menuItems.isAvailable, true)));
+
+        const mItemIds = mItems.map((i) => i.id);
+        const allVariants = mItemIds.length
+          ? await this.db.select().from(menuItemVariants).where(inArray(menuItemVariants.menuItemId, mItemIds))
+          : [];
+        const allAddons = mItemIds.length
+          ? await this.db.select().from(menuItemAddons).where(inArray(menuItemAddons.menuItemId, mItemIds))
+          : [];
+
+        for (const mi of mItems) {
+          const itemVariants = allVariants.filter((v) => v.menuItemId === mi.id);
+          const itemAddons = allAddons.filter((a) => a.menuItemId === mi.id);
+          const disc = this.vendorDiscounts.calculateItemDiscount(mi.price, discounts, { menuItemId: mi.id });
+          results.push({
+            id: mi.id,
+            itemType: 'menu_item',
+            name: mi.name,
+            description: mi.description,
+            category: mi.categoryName,
+            categoryId: mi.categoryId,
+            price: disc.price,
+            originalPrice: mi.price,
+            discountedPrice: disc.discountApplied ? disc.price : undefined,
+            discountLabel: disc.discountLabel ?? null,
+            unit: 'piece',
+            available: mi.isAvailable,
+            imageUrl: mi.imageUrl,
+            isVeg: mi.isVeg,
+            isCustomisable: itemVariants.length > 0 || itemAddons.length > 0,
+            variants: itemVariants,
+            addons: itemAddons,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[publicVendorListings] restaurant items query failed:', err);
+    }
+
+    return results;
   }
 
   async getAdminVendorListings(vendorId: string) {

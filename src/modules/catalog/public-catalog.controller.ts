@@ -89,7 +89,7 @@ export class PublicCatalogController {
 
   @Get('vendors/:id/listings')
   vendorListings(@Param('id') id: string) {
-    return this.catalog.getAdminVendorListings(id);
+    return this.catalog.publicVendorListings(id);
   }
 
   @Get('search')

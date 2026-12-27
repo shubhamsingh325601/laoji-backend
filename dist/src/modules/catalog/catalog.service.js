@@ -1388,7 +1388,7 @@ let CatalogService = class CatalogService {
             ? await this.db
                 .select()
                 .from(schema_1.menuItems)
-                .where((0, drizzle_orm_1.inArray)(schema_1.menuItems.menuCategoryId, cats.map((c) => c.id)))
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.inArray)(schema_1.menuItems.menuCategoryId, cats.map((c) => c.id)), (0, drizzle_orm_1.eq)(schema_1.menuItems.isAvailable, true)))
             : [];
         const itemIds = items.map((i) => i.id);
         const addons = itemIds.length
@@ -1407,7 +1407,7 @@ let CatalogService = class CatalogService {
                 .from(schema_1.vendorProducts)
                 .innerJoin(schema_1.products, (0, drizzle_orm_1.eq)(schema_1.vendorProducts.productId, schema_1.products.id))
                 .innerJoin(schema_1.categories, (0, drizzle_orm_1.eq)(schema_1.products.categoryId, schema_1.categories.id))
-                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.vendorProducts.vendorId, vendor.id), (0, drizzle_orm_1.eq)(schema_1.vendorProducts.isAvailable, true), (0, drizzle_orm_1.eq)(schema_1.products.status, 'active')));
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.vendorProducts.vendorId, vendor.id), (0, drizzle_orm_1.eq)(schema_1.vendorProducts.isAvailable, true), (0, drizzle_orm_1.gt)(schema_1.vendorProducts.stockQty, 0), (0, drizzle_orm_1.eq)(schema_1.products.status, 'active')));
             if (vProds.length > 0) {
                 const vendorDiscounts = await this.vendorDiscounts.getActiveDiscountsForVendor(vendor.id);
                 const catMap = new Map();
@@ -1458,7 +1458,8 @@ let CatalogService = class CatalogService {
             ...(distanceKm !== null && vendor
                 ? { distanceKm: (0, catalog_types_1.roundKm)(distanceKm), deliversToYou: distanceKm <= vendor.radiusKm }
                 : {}),
-            menuCategories: cats.map((cat) => ({
+            menuCategories: cats
+                .map((cat) => ({
                 ...cat,
                 items: items
                     .filter((i) => i.menuCategoryId === cat.id)
@@ -1478,7 +1479,8 @@ let CatalogService = class CatalogService {
                         variants: variants.filter((v) => v.menuItemId === item.id),
                     };
                 }),
-            })),
+            }))
+                .filter((cat) => cat.items.length > 0),
         };
     }
     async publicMealsUnder99(lat, lng, page = 1, limit = 6) {
@@ -2289,6 +2291,137 @@ let CatalogService = class CatalogService {
             productCount,
             createdAt: vendor.createdAt,
         };
+    }
+    async publicVendorListings(vendorId) {
+        let resolvedVendorId = vendorId;
+        let [vendor] = await this.db.select().from(schema_1.vendors).where((0, drizzle_orm_1.eq)(schema_1.vendors.id, vendorId)).limit(1);
+        if (!vendor) {
+            const [rest] = await this.db.select().from(schema_1.restaurants).where((0, drizzle_orm_1.eq)(schema_1.restaurants.id, vendorId)).limit(1);
+            if (rest) {
+                resolvedVendorId = rest.vendorId;
+                const [v] = await this.db.select().from(schema_1.vendors).where((0, drizzle_orm_1.eq)(schema_1.vendors.id, resolvedVendorId)).limit(1);
+                vendor = v;
+            }
+        }
+        if (!vendor || vendor.showInApp === false) {
+            throw new common_1.NotFoundException('Store is currently not available');
+        }
+        const discounts = await this.vendorDiscounts.getActiveDiscountsForVendor(resolvedVendorId);
+        const results = [];
+        try {
+            const vProds = await this.db
+                .select({
+                id: schema_1.vendorProducts.id,
+                price: schema_1.vendorProducts.price,
+                stockQty: schema_1.vendorProducts.stockQty,
+                isAvailable: schema_1.vendorProducts.isAvailable,
+                productId: schema_1.products.id,
+                name: schema_1.products.name,
+                description: schema_1.products.description,
+                unit: schema_1.products.unit,
+                imageUrl: schema_1.products.imageUrl,
+                categoryId: schema_1.categories.id,
+                categoryName: schema_1.categories.name,
+                variantGroupId: schema_1.products.variantGroupId,
+                variantLabel: schema_1.products.variantLabel,
+                attributes: schema_1.products.attributes,
+            })
+                .from(schema_1.vendorProducts)
+                .innerJoin(schema_1.products, (0, drizzle_orm_1.eq)(schema_1.vendorProducts.productId, schema_1.products.id))
+                .leftJoin(schema_1.categories, (0, drizzle_orm_1.eq)(schema_1.products.categoryId, schema_1.categories.id))
+                .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.vendorProducts.vendorId, resolvedVendorId), (0, drizzle_orm_1.eq)(schema_1.vendorProducts.isAvailable, true), (0, drizzle_orm_1.gt)(schema_1.vendorProducts.stockQty, 0), (0, drizzle_orm_1.eq)(schema_1.products.status, 'active')));
+            for (const vp of vProds) {
+                const disc = this.vendorDiscounts.calculateItemDiscount(vp.price, discounts, { productId: vp.productId });
+                const rawSizes = this.grocerySizes ? this.grocerySizes.adminSizesFor(vp, vProds) : [];
+                const sizes = rawSizes
+                    .filter((s) => s.isAvailable && s.stockQty > 0)
+                    .map(({ listingId, productId, label, price, isAvailable }) => ({
+                    listingId,
+                    productId,
+                    label,
+                    price,
+                    isAvailable,
+                }));
+                results.push({
+                    id: vp.id,
+                    itemType: 'grocery',
+                    productId: vp.productId,
+                    name: vp.name,
+                    description: vp.description ?? null,
+                    category: vp.categoryName ?? 'General',
+                    categoryId: vp.categoryId,
+                    price: disc.price,
+                    originalPrice: vp.price,
+                    discountedPrice: disc.discountApplied ? disc.price : undefined,
+                    discountLabel: disc.discountLabel ?? null,
+                    unit: vp.unit,
+                    available: vp.isAvailable,
+                    imageUrl: vp.imageUrl ?? null,
+                    isVeg: vp.attributes?.isVeg !== false,
+                    variantGroupId: vp.variantGroupId ?? null,
+                    variantLabel: vp.variantLabel ?? null,
+                    sizes,
+                });
+            }
+        }
+        catch (err) {
+            console.warn('[publicVendorListings] grocery listings query failed:', err);
+        }
+        try {
+            const [restaurant] = await this.db.select().from(schema_1.restaurants).where((0, drizzle_orm_1.eq)(schema_1.restaurants.vendorId, resolvedVendorId)).limit(1);
+            if (restaurant) {
+                const mItems = await this.db
+                    .select({
+                    id: schema_1.menuItems.id,
+                    name: schema_1.menuItems.name,
+                    description: schema_1.menuItems.description,
+                    price: schema_1.menuItems.price,
+                    isAvailable: schema_1.menuItems.isAvailable,
+                    imageUrl: schema_1.menuItems.imageUrl,
+                    isVeg: schema_1.menuItems.isVeg,
+                    categoryId: schema_1.menuCategories.id,
+                    categoryName: schema_1.menuCategories.name,
+                })
+                    .from(schema_1.menuItems)
+                    .innerJoin(schema_1.menuCategories, (0, drizzle_orm_1.eq)(schema_1.menuItems.menuCategoryId, schema_1.menuCategories.id))
+                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.menuCategories.restaurantId, restaurant.id), (0, drizzle_orm_1.eq)(schema_1.menuItems.isAvailable, true)));
+                const mItemIds = mItems.map((i) => i.id);
+                const allVariants = mItemIds.length
+                    ? await this.db.select().from(schema_1.menuItemVariants).where((0, drizzle_orm_1.inArray)(schema_1.menuItemVariants.menuItemId, mItemIds))
+                    : [];
+                const allAddons = mItemIds.length
+                    ? await this.db.select().from(schema_1.menuItemAddons).where((0, drizzle_orm_1.inArray)(schema_1.menuItemAddons.menuItemId, mItemIds))
+                    : [];
+                for (const mi of mItems) {
+                    const itemVariants = allVariants.filter((v) => v.menuItemId === mi.id);
+                    const itemAddons = allAddons.filter((a) => a.menuItemId === mi.id);
+                    const disc = this.vendorDiscounts.calculateItemDiscount(mi.price, discounts, { menuItemId: mi.id });
+                    results.push({
+                        id: mi.id,
+                        itemType: 'menu_item',
+                        name: mi.name,
+                        description: mi.description,
+                        category: mi.categoryName,
+                        categoryId: mi.categoryId,
+                        price: disc.price,
+                        originalPrice: mi.price,
+                        discountedPrice: disc.discountApplied ? disc.price : undefined,
+                        discountLabel: disc.discountLabel ?? null,
+                        unit: 'piece',
+                        available: mi.isAvailable,
+                        imageUrl: mi.imageUrl,
+                        isVeg: mi.isVeg,
+                        isCustomisable: itemVariants.length > 0 || itemAddons.length > 0,
+                        variants: itemVariants,
+                        addons: itemAddons,
+                    });
+                }
+            }
+        }
+        catch (err) {
+            console.warn('[publicVendorListings] restaurant items query failed:', err);
+        }
+        return results;
     }
     async getAdminVendorListings(vendorId) {
         let resolvedVendorId = vendorId;

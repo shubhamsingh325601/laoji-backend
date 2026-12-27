@@ -48,6 +48,12 @@ let PublicCatalogController = class PublicCatalogController {
     async features() {
         return { grocerySizes: await this.grocerySizes.isEnabled() };
     }
+    mealsUnder99(lat, lng, page, limit) {
+        const { lat: latNum, lng: lngNum } = parseCoord(lat, lng);
+        const pageNum = Math.max(1, parseInt(page || '1', 10) || 1);
+        const limitNum = Math.min(6, Math.max(1, parseInt(limit || '6', 10) || 6));
+        return this.catalog.publicMealsUnder99(latNum, lngNum, pageNum, limitNum);
+    }
     categories() {
         return this.catalog.listCustomerCategories();
     }
@@ -67,7 +73,7 @@ let PublicCatalogController = class PublicCatalogController {
         return this.catalog.publicGetRestaurant(id, lat && lng ? parseCoord(lat, lng) : undefined);
     }
     vendorListings(id) {
-        return this.catalog.getAdminVendorListings(id);
+        return this.catalog.publicVendorListings(id);
     }
     search(lat, lng, q) {
         const { lat: latNum, lng: lngNum } = parseCoord(lat, lng);
@@ -93,6 +99,16 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], PublicCatalogController.prototype, "features", null);
+__decorate([
+    (0, common_1.Get)('meals-under-99'),
+    __param(0, (0, common_1.Query)('lat')),
+    __param(1, (0, common_1.Query)('lng')),
+    __param(2, (0, common_1.Query)('page')),
+    __param(3, (0, common_1.Query)('limit')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, String, String]),
+    __metadata("design:returntype", void 0)
+], PublicCatalogController.prototype, "mealsUnder99", null);
 __decorate([
     (0, common_1.Get)('categories'),
     __metadata("design:type", Function),
