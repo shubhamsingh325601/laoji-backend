@@ -1,6 +1,6 @@
 import { DeliveryService } from './delivery.service';
 import { deliveryPartners, foodOrders, groceryOrders } from '../../../drizzle/schema';
-import { PARTNER_HEARTBEAT_MAX_AGE_MS } from './delivery.constants';
+import { MAX_CONCURRENT_DELIVERIES, PARTNER_HEARTBEAT_MAX_AGE_MS } from './delivery.constants';
 
 // A db whose select().from(table).where(...) returns the rows registered for
 // that table; filters are not evaluated, so each test sets up exactly the rows
@@ -48,21 +48,28 @@ describe('DeliveryService.findNearestOnlinePartner', () => {
     expect((await find())?.id).toBe('near');
   });
 
-  it('skips a partner who is already mid-delivery, even the nearest', async () => {
+  it('skips a partner who is already at concurrent delivery capacity, even the nearest', async () => {
     const find = matcher({
       partners: [partner('near', { km: 1 }), partner('far', { km: 4 })],
-      busyGrocery: ['near'],
+      busyGrocery: Array(MAX_CONCURRENT_DELIVERIES).fill('near'),
     });
     expect((await find())?.id).toBe('far');
   });
 
-  it('counts a food delivery as busy too', async () => {
-    const find = matcher({ partners: [partner('near', { km: 1 }), partner('far', { km: 4 })], busyFood: ['near'] });
+  it('counts food deliveries toward concurrent capacity too', async () => {
+    const find = matcher({
+      partners: [partner('near', { km: 1 }), partner('far', { km: 4 })],
+      busyFood: Array(MAX_CONCURRENT_DELIVERIES).fill('near'),
+    });
     expect((await find())?.id).toBe('far');
   });
 
-  it('returns nobody when every online partner is busy, so the order waits', async () => {
-    const find = matcher({ partners: [partner('a'), partner('b')], busyGrocery: ['a'], busyFood: ['b'] });
+  it('returns nobody when every online partner is at capacity, so the order waits', async () => {
+    const find = matcher({
+      partners: [partner('a'), partner('b')],
+      busyGrocery: Array(MAX_CONCURRENT_DELIVERIES).fill('a'),
+      busyFood: Array(MAX_CONCURRENT_DELIVERIES).fill('b'),
+    });
     expect(await find()).toBeNull();
   });
 

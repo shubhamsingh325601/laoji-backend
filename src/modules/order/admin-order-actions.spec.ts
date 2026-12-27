@@ -721,6 +721,7 @@ describe('Admin Order Actions (Accept & Restore)', () => {
         orderService.deleteOrderByAdmin(adminUserId, 'grocery', 'non-existent-order'),
       ).rejects.toThrow('Order not found');
     });
+  });
 
   describe('Admin Order Payment Breakdown', () => {
     it('returns paymentBreakdown with wallet, upi, and cod amounts for grocery order', async () => {

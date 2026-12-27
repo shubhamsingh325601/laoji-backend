@@ -11,7 +11,7 @@ describe('UpiDeepLinkProvider', () => {
 
     expect(result.status).toBe('pending');
     expect(result.upiDeepLink).toBe(
-      `upi://pay?pa=8005949152-3@ybl&pn=Laoji%20Foods&am=249.50&tr=${orderId}&tn=Laoji%20Order%20ABCD1234&cu=INR`,
+      `upi://pay?pa=8005949152-3@ybl&pn=Laoji%20Foods&am=249.50&tr=${orderId.replace(/-/g, '')}&tn=Laoji%20Order%20ABCD1234&cu=INR&mode=04`,
     );
     expect(result.upiDeepLink).not.toContain('+');
   });
