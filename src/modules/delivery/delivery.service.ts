@@ -1218,7 +1218,10 @@ export class DeliveryService {
     if (dto.kycStatus !== undefined && dto.kycStatus !== 'unverified') updateFields.kycStatus = dto.kycStatus;
     if (dto.isAvailable !== undefined) updateFields.isOnline = dto.isAvailable;
 
-    const [updated] = await this.db.update(deliveryPartners).set(updateFields).where(eq(deliveryPartners.id, id)).returning();
+    let updated = p;
+    if (Object.keys(updateFields).length > 0) {
+      [updated] = await this.db.update(deliveryPartners).set(updateFields).where(eq(deliveryPartners.id, id)).returning();
+    }
 
     if (dto.phone || dto.email || dto.status) {
       await this.db
