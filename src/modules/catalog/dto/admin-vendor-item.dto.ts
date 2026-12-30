@@ -5,12 +5,15 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Length,
+  Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { MenuItemAddonInput, MenuItemVariantInput } from './menu.dto';
@@ -96,9 +99,27 @@ export class CreateAdminVendorItemDto {
   stockQty?: number;
 
   @IsOptional()
+  @ValidateIf((o) => o.commissionPct !== null && o.commissionPct !== undefined)
   @IsNumber()
   @Min(0)
-  commissionPct?: number;
+  commissionPct?: number | null;
+
+  @IsOptional()
+  @IsIn(['percentage', 'fixed'])
+  commissionType?: 'percentage' | 'fixed';
+
+  @IsOptional()
+  @ValidateIf((o) => o.commissionFixed !== null && o.commissionFixed !== undefined)
+  @IsNumber()
+  @Min(0)
+  commissionFixed?: number | null;
+
+  @IsOptional()
+  @ValidateIf((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  prepTimeMinutes?: number | null;
 
   @IsOptional()
   @IsString()
@@ -175,9 +196,27 @@ export class UpdateAdminVendorItemDto {
   stockQty?: number;
 
   @IsOptional()
+  @ValidateIf((o) => o.commissionPct !== null && o.commissionPct !== undefined)
   @IsNumber()
   @Min(0)
-  commissionPct?: number;
+  commissionPct?: number | null;
+
+  @IsOptional()
+  @IsIn(['percentage', 'fixed'])
+  commissionType?: 'percentage' | 'fixed';
+
+  @IsOptional()
+  @ValidateIf((o) => o.commissionFixed !== null && o.commissionFixed !== undefined)
+  @IsNumber()
+  @Min(0)
+  commissionFixed?: number | null;
+
+  @IsOptional()
+  @ValidateIf((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  prepTimeMinutes?: number | null;
 
   @IsOptional()
   @IsBoolean()

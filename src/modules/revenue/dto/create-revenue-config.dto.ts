@@ -1,6 +1,7 @@
 import { IsDateString, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export const REVENUE_CONFIG_SCOPES = ['global', 'category', 'vendor'] as const;
+export const COMMISSION_TYPES = ['percentage', 'fixed'] as const;
 
 export class CreateRevenueConfigDto {
   @IsIn(REVENUE_CONFIG_SCOPES)
@@ -14,6 +15,16 @@ export class CreateRevenueConfigDto {
   @Min(0)
   @Max(1)
   commissionPct: number;
+
+  @IsOptional()
+  @IsIn(COMMISSION_TYPES)
+  commissionType?: (typeof COMMISSION_TYPES)[number];
+
+  @IsOptional()
+  @ValidateIf((o) => o.commissionFixed !== null && o.commissionFixed !== undefined)
+  @IsNumber()
+  @Min(0)
+  commissionFixed?: number | null;
 
   @IsNumber()
   @Min(0)

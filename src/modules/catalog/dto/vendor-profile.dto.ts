@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
 
 const VENDOR_TYPES = ['grocery', 'restaurant', 'both'] as const;
 
@@ -66,6 +66,13 @@ export class UpsertVendorProfileDto {
   @IsOptional()
   @IsString()
   businessType?: string;
+
+  @IsOptional()
+  @ValidateIf((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  avgPrepTimeMinutes?: number | null;
 }
 
 export class UpdateVendorLocationDto {
@@ -78,4 +85,13 @@ export class UpdateVendorLocationDto {
   @Min(-180)
   @Max(180)
   pickupLng: number;
+}
+
+export class UpdateAvgPrepTimeDto {
+  @IsOptional()
+  @ValidateIf((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  avgPrepTimeMinutes: number | null;
 }

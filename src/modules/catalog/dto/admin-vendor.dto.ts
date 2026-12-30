@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsEmail, IsIn, IsNumber, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
 
 export class CreateAdminVendorDto {
   @IsString()
@@ -52,6 +52,23 @@ export class CreateAdminVendorDto {
   @IsOptional()
   @IsNumber()
   commissionPct?: number;
+
+  @IsOptional()
+  @IsIn(['percentage', 'fixed'])
+  commissionType?: 'percentage' | 'fixed';
+
+  @IsOptional()
+  @ValidateIf((o) => o.commissionFixed !== null && o.commissionFixed !== undefined)
+  @IsNumber()
+  @Min(0)
+  commissionFixed?: number | null;
+
+  @IsOptional()
+  @ValidateIf((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  avgPrepTimeMinutes?: number | null;
 
   @IsOptional()
   @IsIn(['unverified', 'pending', 'verified', 'rejected'])
@@ -145,6 +162,23 @@ export class UpdateAdminVendorDto {
   @IsOptional()
   @IsNumber()
   commissionPct?: number;
+
+  @IsOptional()
+  @IsIn(['percentage', 'fixed'])
+  commissionType?: 'percentage' | 'fixed';
+
+  @IsOptional()
+  @ValidateIf((o) => o.commissionFixed !== null && o.commissionFixed !== undefined)
+  @IsNumber()
+  @Min(0)
+  commissionFixed?: number | null;
+
+  @IsOptional()
+  @ValidateIf((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  avgPrepTimeMinutes?: number | null;
 
   @IsOptional()
   @IsNumber()

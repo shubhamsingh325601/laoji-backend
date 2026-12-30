@@ -203,6 +203,10 @@ export const vendors = pgTable('vendors', {
   scheduleState: boolean('schedule_state'),
   imageUrl: text('image_url'),
   businessType: varchar('business_type', { length: 50 }).notNull().default('grocery'),
+  // Optional manual average preparation time (minutes) for this vendor.
+  // When null, public/admin views auto-compute the average from available
+  // menu_items.prep_time_minutes (falling back to store-type default).
+  avgPrepTimeMinutes: integer('avg_prep_time_minutes'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -317,6 +321,9 @@ export const vendorProducts = pgTable(
     stockQty: integer('stock_qty').notNull().default(0),
     isAvailable: boolean('is_available').notNull().default(true),
     commissionPct: doublePrecision('commission_pct'),
+    // 'percentage' (uses commissionPct) or 'fixed' (uses commissionFixed ₹ per unit).
+    commissionType: varchar('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: doublePrecision('commission_fixed'),
     offerTag: varchar('offer_tag', { length: 100 }),
     lowStockThreshold: integer('low_stock_threshold'),
     // When an out-of-stock (or paused) listing is expected back, as a plain
@@ -368,6 +375,11 @@ export const menuItems = pgTable('menu_items', {
   isVeg: boolean('is_veg').notNull().default(true),
   isAvailable: boolean('is_available').notNull().default(true),
   commissionPct: doublePrecision('commission_pct'),
+  // 'percentage' (uses commissionPct) or 'fixed' (uses commissionFixed ₹ per unit).
+  commissionType: varchar('commission_type', { length: 20 }).notNull().default('percentage'),
+  commissionFixed: doublePrecision('commission_fixed'),
+  // Dish preparation time in minutes (nullable = falls back to vendor average).
+  prepTimeMinutes: integer('prep_time_minutes'),
   // Meal slots this item is served in (e.g. ["breakfast"]), checked against
   // the restaurant's meal_timings. Null or empty = served all day.
   mealSlots: jsonb('meal_slots').$type<string[]>(),
@@ -469,6 +481,8 @@ export const groceryOrders = pgTable(
     // revenue_config resolution happens once, here, and never again; a later
     // rule change must never retroactively alter an already-placed order.
     commissionPct: doublePrecision('commission_pct').notNull().default(0),
+    commissionType: varchar('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: doublePrecision('commission_fixed'),
     // Voucher applied at checkout. total = subtotal + delivery_fee - discount;
     // a free-delivery voucher's discount equals the delivery fee, so the
     // delivery partner is still paid the fee.
@@ -538,6 +552,8 @@ export const foodOrders = pgTable(
     walletAmount: doublePrecision('wallet_amount').notNull().default(0),
     platformCommission: doublePrecision('platform_commission').notNull().default(0),
     commissionPct: doublePrecision('commission_pct').notNull().default(0),
+    commissionType: varchar('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: doublePrecision('commission_fixed'),
     couponCode: varchar('coupon_code', { length: 50 }),
     discount: doublePrecision('discount').notNull().default(0),
     total: doublePrecision('total').notNull(),
@@ -746,6 +762,9 @@ export const revenueConfig = pgTable('revenue_config', {
   // this MVP doesn't need.
   scopeRefId: uuid('scope_ref_id'),
   commissionPct: doublePrecision('commission_pct').notNull(),
+  // 'percentage' (uses commissionPct fraction 0..1) or 'fixed' (uses commissionFixed ₹ per order).
+  commissionType: varchar('commission_type', { length: 20 }).notNull().default('percentage'),
+  commissionFixed: doublePrecision('commission_fixed'),
   // Flat fee only — matches the single hardcoded FLAT_DELIVERY_FEE this
   // replaces. A distance/tiered delivery-fee rule isn't implemented (small
   // single-city MVP scope); flagged, not silently modeled as if it existed.

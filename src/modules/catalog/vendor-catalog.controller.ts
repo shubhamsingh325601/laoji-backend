@@ -6,7 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtAccessPayload } from '../auth/auth.types';
 import { CatalogService } from './catalog.service';
-import { UpdateVendorLocationDto, UpsertVendorProfileDto } from './dto/vendor-profile.dto';
+import { UpdateAvgPrepTimeDto, UpdateVendorLocationDto, UpsertVendorProfileDto } from './dto/vendor-profile.dto';
 import { UpdateBusinessHoursDto } from './dto/business-hours.dto';
 import {
   CreateVendorCustomProductDto,
@@ -43,6 +43,11 @@ export class VendorCatalogController {
   @Patch('vendors/me/business-hours')
   async updateBusinessHours(@CurrentUser() user: JwtAccessPayload, @Body() dto: UpdateBusinessHoursDto) {
     return this.catalog.updateBusinessHours(user.sub, dto);
+  }
+
+  @Patch('vendors/me/prep-time')
+  async updatePrepTime(@CurrentUser() user: JwtAccessPayload, @Body() dto: UpdateAvgPrepTimeDto) {
+    return this.catalog.updateVendorAvgPrepTime(user.sub, dto.avgPrepTimeMinutes ?? null);
   }
 
   @Patch('vendors/me/location')

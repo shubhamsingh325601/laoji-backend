@@ -116,23 +116,79 @@ export class CatalogService {
     @Optional() private readonly grocerySizes?: GrocerySizesService,
   ) {}
 
-  private async resolveVendorCommissionPct(vendorId: string): Promise<number> {
+  private async resolveVendorCommission(vendorId: string): Promise<{
+    commissionPct: number;
+    commissionType: 'percentage' | 'fixed';
+    commissionFixed: number | null;
+  }> {
     try {
       if (this.revenueConfig) {
         const resolved = await this.revenueConfig.resolve(vendorId, null);
-        return Math.round(resolved.commissionPct * 100 * 10) / 10;
+        return {
+          commissionPct: Math.round(resolved.commissionPct * 100 * 10) / 10,
+          commissionType: resolved.commissionType ?? 'percentage',
+          commissionFixed: resolved.commissionType === 'fixed' ? (resolved.commissionFixed ?? 0) : null,
+        };
       }
       const rows = await this.db.select().from(revenueConfig).where(lte(revenueConfig.effectiveFrom, new Date()));
       const latest = (candidates: typeof rows) =>
         candidates.length ? candidates.reduce((a, b) => (a.effectiveFrom > b.effectiveFrom ? a : b)) : null;
       const vendorRule = latest(rows.filter((r) => r.scope === 'vendor' && r.scopeRefId === vendorId));
-      if (vendorRule) return Math.round(vendorRule.commissionPct * 100 * 10) / 10;
+      if (vendorRule) {
+        const ct: 'percentage' | 'fixed' = vendorRule.commissionType === 'fixed' ? 'fixed' : 'percentage';
+        return {
+          commissionPct: Math.round(vendorRule.commissionPct * 100 * 10) / 10,
+          commissionType: ct,
+          commissionFixed: ct === 'fixed' ? (vendorRule.commissionFixed ?? 0) : null,
+        };
+      }
       const globalRule = latest(rows.filter((r) => r.scope === 'global'));
-      if (globalRule) return Math.round(globalRule.commissionPct * 100 * 10) / 10;
+      if (globalRule) {
+        const ct: 'percentage' | 'fixed' = globalRule.commissionType === 'fixed' ? 'fixed' : 'percentage';
+        return {
+          commissionPct: Math.round(globalRule.commissionPct * 100 * 10) / 10,
+          commissionType: ct,
+          commissionFixed: ct === 'fixed' ? (globalRule.commissionFixed ?? 0) : null,
+        };
+      }
     } catch {
       // ignore
     }
-    return 10;
+    return { commissionPct: 10, commissionType: 'percentage', commissionFixed: null };
+  }
+
+  private async resolveVendorCommissionPct(vendorId: string): Promise<number> {
+    const res = await this.resolveVendorCommission(vendorId);
+    return res.commissionPct;
+  }
+
+  private async computeDishAvgPrepTimeMap(restaurantIds: string[]): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    if (!restaurantIds.length) return map;
+    try {
+      const rows = await this.db
+        .select({
+          restaurantId: menuCategories.restaurantId,
+          avgPrep: sql<number>`round(avg(${menuItems.prepTimeMinutes}))::int`,
+        })
+        .from(menuItems)
+        .innerJoin(menuCategories, eq(menuItems.menuCategoryId, menuCategories.id))
+        .where(
+          and(
+            inArray(menuCategories.restaurantId, restaurantIds),
+            eq(menuItems.isAvailable, true),
+            gt(menuItems.prepTimeMinutes, 0),
+          ),
+        )
+        .groupBy(menuCategories.restaurantId);
+      for (const r of rows) {
+        const val = Number(r.avgPrep);
+        if (Number.isFinite(val) && val > 0) map.set(r.restaurantId, Math.round(val));
+      }
+    } catch {
+      // ignore (e.g. unit test mock DBs)
+    }
+    return map;
   }
 
   // ---------- Vendor profile ----------
@@ -163,11 +219,20 @@ export class CatalogService {
     }
 
     const isOpenNow = isVendorOpenNow(row);
-    const commissionPct = await this.resolveVendorCommissionPct(row.id);
+    const comm = await this.resolveVendorCommission(row.id);
+    const dishAvgMap = rest ? await this.computeDishAvgPrepTimeMap([rest.id]) : new Map<string, number>();
+    const dishAvgPrepTimeMinutes = rest ? (dishAvgMap.get(rest.id) ?? null) : null;
+    const customAvgPrepTimeMinutes = row.avgPrepTimeMinutes ?? null;
+    const avgPrepTimeMinutes = customAvgPrepTimeMinutes ?? dishAvgPrepTimeMinutes;
 
     return {
       ...row,
-      commissionPct,
+      commissionPct: comm.commissionPct,
+      commissionType: comm.commissionType,
+      commissionFixed: comm.commissionFixed,
+      avgPrepTimeMinutes,
+      customAvgPrepTimeMinutes,
+      dishAvgPrepTimeMinutes,
       isOpenNow,
       // Still on the fallback pickup point, i.e. never set from the shop's GPS.
       locationIsDefault: isDefaultPickup(row.pickupLat, row.pickupLng),
@@ -211,6 +276,7 @@ export class CatalogService {
           ...(movePickup ? { pickupLat, pickupLng } : {}),
           ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl } : {}),
           ...(dto.businessType !== undefined ? { businessType: dto.businessType } : {}),
+          ...(dto.avgPrepTimeMinutes !== undefined ? { avgPrepTimeMinutes: dto.avgPrepTimeMinutes } : {}),
         })
         .where(eq(vendors.id, existing.id))
         .returning();
@@ -260,7 +326,15 @@ export class CatalogService {
   // the weekly schedule together, since that screen saves both at once.
   async updateBusinessHours(userId: string, dto: UpdateBusinessHoursDto) {
     const vendor = await this.requireVendor(userId);
-    const updateData: { isOpen: boolean; businessHours?: any; scheduleState?: boolean } = { isOpen: dto.isOpen };
+    return this.updateBusinessHoursForVendorId(vendor.id, dto);
+  }
+
+  async updateBusinessHoursForVendorId(vendorId: string, dto: UpdateBusinessHoursDto) {
+    const [vendor] = await this.db.select().from(vendors).where(eq(vendors.id, vendorId)).limit(1);
+    if (!vendor) throw new NotFoundException('Vendor not found');
+    const updateData: { isOpen: boolean; businessHours?: any; scheduleState?: boolean | null } = {
+      isOpen: dto.isOpen,
+    };
     if (dto.schedule !== undefined) {
       updateData.businessHours = dto.schedule;
       // Saving a schedule re-baselines the auto open/close switcher: the
@@ -270,6 +344,10 @@ export class CatalogService {
         const inWindow = isWithinSchedule(dto.schedule);
         updateData.scheduleState = inWindow;
         updateData.isOpen = dto.isOpen && inWindow;
+      } else {
+        // Cleared schedule → manual Open/Closed toggle alone controls store.
+        updateData.businessHours = null;
+        updateData.scheduleState = null;
       }
     }
     const [updated] = await this.db
@@ -286,6 +364,25 @@ export class CatalogService {
 
     return {
       ...updated,
+      isOpenNow: isVendorOpenNow(updated),
+    };
+  }
+
+  async updateVendorAvgPrepTime(userId: string, avgPrepTimeMinutes: number | null) {
+    const vendor = await this.requireVendor(userId);
+    const [updated] = await this.db
+      .update(vendors)
+      .set({ avgPrepTimeMinutes })
+      .where(eq(vendors.id, vendor.id))
+      .returning();
+    const [rest] = await this.db.select().from(restaurants).where(eq(restaurants.vendorId, vendor.id)).limit(1);
+    const dishAvgMap = rest ? await this.computeDishAvgPrepTimeMap([rest.id]) : new Map<string, number>();
+    const dishAvgPrepTimeMinutes = rest ? (dishAvgMap.get(rest.id) ?? null) : null;
+    return {
+      ...updated,
+      avgPrepTimeMinutes: updated.avgPrepTimeMinutes ?? dishAvgPrepTimeMinutes,
+      customAvgPrepTimeMinutes: updated.avgPrepTimeMinutes ?? null,
+      dishAvgPrepTimeMinutes,
       isOpenNow: isVendorOpenNow(updated),
     };
   }
@@ -1076,14 +1173,14 @@ export class CatalogService {
   // products; the others are Laoji's, shared with every store that stocks
   // them until this one changes their details.
   async listVendorProducts(vendorId: string) {
-    const [rows, copies, vendorCommissionPct] = await Promise.all([
+    const [rows, copies, vendorComm] = await Promise.all([
       this.db
         .select({ vendorProduct: vendorProducts, product: products })
         .from(vendorProducts)
         .innerJoin(products, eq(vendorProducts.productId, products.id))
         .where(eq(vendorProducts.vendorId, vendorId)),
       this.ownCategoryCopies(vendorId),
-      this.resolveVendorCommissionPct(vendorId),
+      this.resolveVendorCommission(vendorId),
     ]);
     // Each listing's other grocery sizes at this store (none for most items).
     const sizeRows = rows.map((r) => ({
@@ -1097,7 +1194,7 @@ export class CatalogService {
       isAvailable: r.vendorProduct.isAvailable,
     }));
     return rows.map((r, i) => ({
-      ...this.listingView(vendorId, r.vendorProduct, r.product, copies, vendorCommissionPct),
+      ...this.listingView(vendorId, r.vendorProduct, r.product, copies, vendorComm),
       sizes: this.grocerySizes ? this.grocerySizes.adminSizesFor(sizeRows[i], sizeRows) : [],
     }));
   }
@@ -1107,19 +1204,31 @@ export class CatalogService {
     listing: Listing,
     product: Product,
     copies: Map<string, { id: string }>,
-    vendorCommissionPct?: number,
+    vendorComm?: { commissionPct: number; commissionType: 'percentage' | 'fixed'; commissionFixed: number | null },
   ) {
+    const hasFixedOverride = listing.commissionType === 'fixed' && listing.commissionFixed != null;
+    const hasPctOverride = !hasFixedOverride && listing.commissionPct != null;
     return {
       ...listing,
-      commissionPct: (listing as any).commissionPct != null ? (listing as any).commissionPct : vendorCommissionPct,
+      commissionPct: listing.commissionPct != null ? listing.commissionPct : vendorComm?.commissionPct,
+      commissionType: hasFixedOverride
+        ? 'fixed'
+        : hasPctOverride
+          ? 'percentage'
+          : (vendorComm?.commissionType ?? 'percentage'),
+      commissionFixed: hasFixedOverride
+        ? listing.commissionFixed
+        : !hasPctOverride && vendorComm?.commissionType === 'fixed'
+          ? vendorComm.commissionFixed
+          : null,
       product: { ...product, categoryId: shopCategoryId(product.categoryId, copies) },
       isOwnProduct: product.ownerVendorId === vendorId,
     };
   }
 
   private async listingResponse(vendorId: string, listing: Listing, product: Product) {
-    const vendorCommissionPct = await this.resolveVendorCommissionPct(vendorId);
-    return this.listingView(vendorId, listing, product, await this.ownCategoryCopies(vendorId), vendorCommissionPct);
+    const vendorComm = await this.resolveVendorCommission(vendorId);
+    return this.listingView(vendorId, listing, product, await this.ownCategoryCopies(vendorId), vendorComm);
   }
 
   // What a vendor may start stocking: a live Laoji product in its business
@@ -1725,6 +1834,8 @@ export class CatalogService {
       }
     }
 
+    const dishAvgPrepMap = await this.computeDishAvgPrepTimeMap(restIds);
+
     return rows
       .map((r) => {
         const v = vendorMap.get(r.vendorId);
@@ -1733,6 +1844,7 @@ export class CatalogService {
         const agg = ratingsMap.get(r.id);
         const dynamicRating = agg && agg.count > 0 ? agg.avg : 0;
         const dynamicCount = agg ? agg.count : 0;
+        const avgPrepTimeMinutes = v?.avgPrepTimeMinutes ?? dishAvgPrepMap.get(r.id) ?? null;
         return {
           ...r,
           mealTimings: mealTimingsView(r.mealTimings),
@@ -1742,6 +1854,8 @@ export class CatalogService {
           isOpen: openNow,
           hasVeg: diet.hasVeg,
           hasNonVeg: diet.hasNonVeg,
+          avgPrepTimeMinutes,
+          businessHours: v?.businessHours ?? null,
           type: v?.type || 'restaurant',
           displayOrder: v?.displayOrder ?? 0,
           distanceKm: roundKm(distanceKm.get(r.vendorId)!),
@@ -1868,12 +1982,16 @@ export class CatalogService {
           ratingAvg: dynamicRating,
           ratingCount: dynamicCount,
           isOpen: openNow,
+          avgPrepTimeMinutes: vendor?.avgPrepTimeMinutes ?? null,
+          businessHours: vendor?.businessHours ?? null,
           menuCategories: Array.from(catMap.values()),
         };
       }
     }
 
     const vendorDiscounts = vendor ? await this.vendorDiscounts.getActiveDiscountsForVendor(vendor.id) : [];
+    const dishAvgPrepMap = await this.computeDishAvgPrepTimeMap([restaurant.id]);
+    const avgPrepTimeMinutes = vendor?.avgPrepTimeMinutes ?? dishAvgPrepMap.get(restaurant.id) ?? null;
 
     return {
       ...restaurant,
@@ -1882,6 +2000,8 @@ export class CatalogService {
       ratingAvg: dynamicRating,
       ratingCount: dynamicCount,
       isOpen: openNow,
+      avgPrepTimeMinutes,
+      businessHours: vendor?.businessHours ?? null,
       ...(distanceKm !== null && vendor
         ? { distanceKm: roundKm(distanceKm), deliversToYou: distanceKm <= vendor.radiusKm }
         : {}),
@@ -2135,8 +2255,10 @@ export class CatalogService {
     }
 
     // 2. Matched restaurants, nearest first
+    const vendorMap = new Map(inRadius.map((v) => [v.id, v]));
     let matchedRestaurants: (Omit<typeof restaurants.$inferSelect, 'mealTimings'> & {
       mealTimings: ReturnType<typeof mealTimingsView>;
+      businessHours: (typeof vendors.$inferSelect)['businessHours'];
       distanceKm: number;
     })[] = [];
     if (restaurantVendorIds.length > 0) {
@@ -2157,6 +2279,7 @@ export class CatalogService {
         .map((r) => ({
           ...r,
           mealTimings: mealTimingsView(r.mealTimings),
+          businessHours: vendorMap.get(r.vendorId)?.businessHours ?? null,
           distanceKm: roundKm(distanceKm.get(r.vendorId)!),
         }))
         .sort((a, b) => a.distanceKm - b.distanceKm);
@@ -2335,7 +2458,7 @@ export class CatalogService {
     const catIds = cats.map((c) => c.id);
     if (catIds.length === 0) return [];
 
-    const [items, vendorCommissionPct] = await Promise.all([
+    const [items, vendorComm] = await Promise.all([
       this.db
         .select()
         .from(menuItems)
@@ -2345,7 +2468,7 @@ export class CatalogService {
             menuCategoryId ? eq(menuItems.menuCategoryId, menuCategoryId) : undefined,
           ),
         ),
-      this.resolveVendorCommissionPct(vendorId),
+      this.resolveVendorCommission(vendorId),
     ]);
     const itemIds = items.map((i) => i.id);
     const addons = itemIds.length
@@ -2356,7 +2479,18 @@ export class CatalogService {
       : [];
     return items.map((item) => ({
       ...item,
-      commissionPct: item.commissionPct != null ? item.commissionPct : vendorCommissionPct,
+      commissionPct: item.commissionPct != null ? item.commissionPct : vendorComm.commissionPct,
+      commissionType:
+        item.commissionType === 'fixed' || (item.commissionPct == null && vendorComm.commissionType === 'fixed')
+          ? 'fixed'
+          : 'percentage',
+      commissionFixed:
+        item.commissionType === 'fixed'
+          ? (item.commissionFixed ?? null)
+          : item.commissionPct == null && vendorComm.commissionType === 'fixed'
+            ? vendorComm.commissionFixed
+            : null,
+      prepTimeMinutes: item.prepTimeMinutes ?? null,
       addons: addons.filter((a) => a.menuItemId === item.id),
       variants: variants.filter((v) => v.menuItemId === item.id),
     }));
@@ -2373,6 +2507,7 @@ export class CatalogService {
         price: dto.price,
         imageUrl: dto.imageUrl,
         isVeg: dto.isVeg ?? true,
+        prepTimeMinutes: dto.prepTimeMinutes ?? null,
         mealSlots: normalizeMealSlots(dto.mealSlots),
       })
       .returning();
@@ -2752,7 +2887,12 @@ export class CatalogService {
     // Batch resolve revenue config rules in 1 DB query
     const now = new Date();
     let globalCommission = 10;
-    const vendorCommissionMap = new Map<string, number>();
+    let globalCommissionType: 'percentage' | 'fixed' = 'percentage';
+    let globalCommissionFixed: number | null = null;
+    const vendorCommissionMap = new Map<
+      string,
+      { pct: number; type: 'percentage' | 'fixed'; fixed: number | null }
+    >();
 
     try {
       const revRows = await this.db.select().from(revenueConfig).where(lte(revenueConfig.effectiveFrom, now));
@@ -2761,13 +2901,20 @@ export class CatalogService {
       const globalRule = latest(revRows.filter((r) => r.scope === 'global'));
       if (globalRule) {
         globalCommission = Math.round(globalRule.commissionPct * 100 * 10) / 10;
+        globalCommissionType = globalRule.commissionType === 'fixed' ? 'fixed' : 'percentage';
+        globalCommissionFixed = globalCommissionType === 'fixed' ? (globalRule.commissionFixed ?? 0) : null;
       }
       for (const r of revRows) {
         if (r.scope === 'vendor' && r.scopeRefId) {
           const allForVendor = revRows.filter((row) => row.scope === 'vendor' && row.scopeRefId === r.scopeRefId);
           const latestVendorRule = latest(allForVendor);
           if (latestVendorRule) {
-            vendorCommissionMap.set(r.scopeRefId, Math.round(latestVendorRule.commissionPct * 100 * 10) / 10);
+            const ct: 'percentage' | 'fixed' = latestVendorRule.commissionType === 'fixed' ? 'fixed' : 'percentage';
+            vendorCommissionMap.set(r.scopeRefId, {
+              pct: Math.round(latestVendorRule.commissionPct * 100 * 10) / 10,
+              type: ct,
+              fixed: ct === 'fixed' ? (latestVendorRule.commissionFixed ?? 0) : null,
+            });
           }
         }
       }
@@ -2775,42 +2922,65 @@ export class CatalogService {
       // ignore
     }
 
-    const results = rows.map(({ vendor, user, restaurantImageUrl }) => ({
-      id: vendor.id,
-      userId: vendor.userId,
-      businessName: vendor.businessName,
-      ownerName: vendor.ownerName,
-      phone: user.phone,
-      email: user.email,
-      type: vendor.type,
-      businessType: vendor.businessType || (vendor.type === 'restaurant' ? 'restaurant' : 'grocery'),
-      businessTypes: (vendor.businessType || (vendor.type === 'restaurant' ? 'restaurant' : 'grocery'))
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      shopAddress: vendor.shopAddress,
-      gstNumber: vendor.gstNumber,
-      aadhaarNumber: vendor.aadhaarNumber,
-      bankAccount: vendor.bankAccount,
-      bankIfsc: vendor.bankIfsc,
-      upiId: vendor.upiId,
-      kycStatus: vendor.kycStatus,
-      activity: vendor.isOpen ? ('active' as const) : ('inactive' as const),
-      isOpen: vendor.isOpen,
-      isOpenNow: isVendorOpenNow(vendor),
-      businessHours: vendor.businessHours,
-      showInApp: vendor.showInApp ?? true,
-      displayOrder: vendor.displayOrder ?? 0,
-      deliveryRadiusKm: vendor.radiusKm,
-      pickupLat: vendor.pickupLat,
-      pickupLng: vendor.pickupLng,
-      locationIsDefault: isDefaultPickup(vendor.pickupLat, vendor.pickupLng),
-      commissionPct: vendorCommissionMap.get(vendor.id) ?? globalCommission,
-      cashbackPct: 5,
-      discountPct: 0,
-      imageUrl: vendor.imageUrl || restaurantImageUrl || null,
-      createdAt: vendor.createdAt,
-    }));
+    // Batch compute dish avg prep time per restaurant
+    const restIdRows = rows
+      .map(({ vendor }) => vendor.id);
+    const restRows = restIdRows.length
+      ? await this.db
+          .select({ id: restaurants.id, vendorId: restaurants.vendorId })
+          .from(restaurants)
+          .where(inArray(restaurants.vendorId, restIdRows))
+      : [];
+    const restIdByVendor = new Map(restRows.map((r) => [r.vendorId, r.id]));
+    const dishAvgMap = await this.computeDishAvgPrepTimeMap(restRows.map((r) => r.id));
+
+    const results = rows.map(({ vendor, user, restaurantImageUrl }) => {
+      const vc = vendorCommissionMap.get(vendor.id);
+      const restId = restIdByVendor.get(vendor.id);
+      const dishAvg = restId ? (dishAvgMap.get(restId) ?? null) : null;
+      const customAvg = vendor.avgPrepTimeMinutes ?? null;
+      return {
+        id: vendor.id,
+        userId: vendor.userId,
+        businessName: vendor.businessName,
+        ownerName: vendor.ownerName,
+        phone: user.phone,
+        email: user.email,
+        type: vendor.type,
+        businessType: vendor.businessType || (vendor.type === 'restaurant' ? 'restaurant' : 'grocery'),
+        businessTypes: (vendor.businessType || (vendor.type === 'restaurant' ? 'restaurant' : 'grocery'))
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        shopAddress: vendor.shopAddress,
+        gstNumber: vendor.gstNumber,
+        aadhaarNumber: vendor.aadhaarNumber,
+        bankAccount: vendor.bankAccount,
+        bankIfsc: vendor.bankIfsc,
+        upiId: vendor.upiId,
+        kycStatus: vendor.kycStatus,
+        activity: vendor.isOpen ? ('active' as const) : ('inactive' as const),
+        isOpen: vendor.isOpen,
+        isOpenNow: isVendorOpenNow(vendor),
+        businessHours: vendor.businessHours,
+        showInApp: vendor.showInApp ?? true,
+        displayOrder: vendor.displayOrder ?? 0,
+        deliveryRadiusKm: vendor.radiusKm,
+        pickupLat: vendor.pickupLat,
+        pickupLng: vendor.pickupLng,
+        locationIsDefault: isDefaultPickup(vendor.pickupLat, vendor.pickupLng),
+        commissionPct: vc ? vc.pct : globalCommission,
+        commissionType: vc ? vc.type : globalCommissionType,
+        commissionFixed: vc ? vc.fixed : globalCommissionFixed,
+        avgPrepTimeMinutes: customAvg ?? dishAvg,
+        customAvgPrepTimeMinutes: customAvg,
+        dishAvgPrepTimeMinutes: dishAvg,
+        cashbackPct: 5,
+        discountPct: 0,
+        imageUrl: vendor.imageUrl || restaurantImageUrl || null,
+        createdAt: vendor.createdAt,
+      };
+    });
 
     if (opts.page && opts.limit) {
       const page = opts.page;
@@ -2890,7 +3060,10 @@ export class CatalogService {
       // ignore
     }
 
-    const commissionPct = await this.resolveVendorCommissionPct(vendor.id);
+    const comm = await this.resolveVendorCommission(vendor.id);
+    const dishAvgMap = restaurant ? await this.computeDishAvgPrepTimeMap([restaurant.id]) : new Map<string, number>();
+    const dishAvgPrepTimeMinutes = restaurant ? (dishAvgMap.get(restaurant.id) ?? null) : null;
+    const customAvgPrepTimeMinutes = vendor.avgPrepTimeMinutes ?? null;
 
     return {
       id: vendor.id,
@@ -2923,7 +3096,12 @@ export class CatalogService {
       pickupLat: vendor.pickupLat,
       pickupLng: vendor.pickupLng,
       locationIsDefault: isDefaultPickup(vendor.pickupLat, vendor.pickupLng),
-      commissionPct,
+      commissionPct: comm.commissionPct,
+      commissionType: comm.commissionType,
+      commissionFixed: comm.commissionFixed,
+      avgPrepTimeMinutes: customAvgPrepTimeMinutes ?? dishAvgPrepTimeMinutes,
+      customAvgPrepTimeMinutes,
+      dishAvgPrepTimeMinutes,
       cashbackPct: 5,
       discountPct: 0,
       imageUrl: vendor.imageUrl || restaurant?.imageUrl || null,
@@ -3116,10 +3294,11 @@ export class CatalogService {
     }
     if (!vendor) throw new NotFoundException('Vendor not found');
 
-    const [discounts, vendorCommissionPct] = await Promise.all([
+    const [discounts, vendorComm] = await Promise.all([
       this.vendorDiscounts.getActiveDiscountsForVendor(resolvedVendorId),
-      this.resolveVendorCommissionPct(resolvedVendorId),
+      this.resolveVendorCommission(resolvedVendorId),
     ]);
+    const vendorCommissionPct = vendorComm.commissionPct;
 
     const results: {
       id: string;
@@ -3143,6 +3322,11 @@ export class CatalogService {
       addons?: any[];
       commissionPct?: number;
       customCommissionPct?: number | null;
+      commissionType?: 'percentage' | 'fixed';
+      commissionFixed?: number | null;
+      customCommissionType?: 'percentage' | 'fixed' | null;
+      customCommissionFixed?: number | null;
+      prepTimeMinutes?: number | null;
       wholesalePrice?: number | null;
       variantGroupId?: string | null;
       variantLabel?: string | null;
@@ -3159,6 +3343,8 @@ export class CatalogService {
           stockQty: vendorProducts.stockQty,
           isAvailable: vendorProducts.isAvailable,
           customCommissionPct: vendorProducts.commissionPct,
+          customCommissionType: vendorProducts.commissionType,
+          customCommissionFixed: vendorProducts.commissionFixed,
           productId: products.id,
           name: products.name,
           description: products.description,
@@ -3177,6 +3363,18 @@ export class CatalogService {
 
       for (const vp of vProds) {
         const disc = this.vendorDiscounts.calculateItemDiscount(vp.price, discounts, { productId: vp.productId });
+        const hasFixedOverride = vp.customCommissionType === 'fixed' && vp.customCommissionFixed != null;
+        const hasPctOverride = !hasFixedOverride && vp.customCommissionPct != null;
+        const effectiveType: 'percentage' | 'fixed' = hasFixedOverride
+          ? 'fixed'
+          : hasPctOverride
+            ? 'percentage'
+            : vendorComm.commissionType;
+        const effectiveFixed = hasFixedOverride
+          ? vp.customCommissionFixed
+          : !hasPctOverride && vendorComm.commissionType === 'fixed'
+            ? vendorComm.commissionFixed
+            : null;
         results.push({
           id: vp.id,
           itemType: 'grocery',
@@ -3197,6 +3395,10 @@ export class CatalogService {
           stockQty: vp.stockQty,
           commissionPct: vp.customCommissionPct != null ? vp.customCommissionPct : vendorCommissionPct,
           customCommissionPct: vp.customCommissionPct ?? null,
+          commissionType: effectiveType,
+          commissionFixed: effectiveFixed,
+          customCommissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : null,
+          customCommissionFixed: hasFixedOverride ? vp.customCommissionFixed : null,
           variantGroupId: vp.variantGroupId ?? null,
           variantLabel: vp.variantLabel ?? null,
           sizes: this.grocerySizes ? this.grocerySizes.adminSizesFor(vp, vProds) : [],
@@ -3219,7 +3421,10 @@ export class CatalogService {
             isAvailable: menuItems.isAvailable,
             imageUrl: menuItems.imageUrl,
             isVeg: menuItems.isVeg,
+            prepTimeMinutes: menuItems.prepTimeMinutes,
             customCommissionPct: menuItems.commissionPct,
+            customCommissionType: menuItems.commissionType,
+            customCommissionFixed: menuItems.commissionFixed,
             categoryId: menuCategories.id,
             categoryName: menuCategories.name,
           })
@@ -3239,6 +3444,18 @@ export class CatalogService {
           const itemVariants = allVariants.filter((v) => v.menuItemId === mi.id);
           const itemAddons = allAddons.filter((a) => a.menuItemId === mi.id);
           const disc = this.vendorDiscounts.calculateItemDiscount(mi.price, discounts, { menuItemId: mi.id });
+          const hasFixedOverride = mi.customCommissionType === 'fixed' && mi.customCommissionFixed != null;
+          const hasPctOverride = !hasFixedOverride && mi.customCommissionPct != null;
+          const effectiveType: 'percentage' | 'fixed' = hasFixedOverride
+            ? 'fixed'
+            : hasPctOverride
+              ? 'percentage'
+              : vendorComm.commissionType;
+          const effectiveFixed = hasFixedOverride
+            ? mi.customCommissionFixed
+            : !hasPctOverride && vendorComm.commissionType === 'fixed'
+              ? vendorComm.commissionFixed
+              : null;
           results.push({
             id: mi.id,
             itemType: 'menu_item',
@@ -3254,11 +3471,16 @@ export class CatalogService {
             available: mi.isAvailable,
             imageUrl: mi.imageUrl,
             isVeg: mi.isVeg,
+            prepTimeMinutes: mi.prepTimeMinutes ?? null,
             isCustomisable: itemVariants.length > 0 || itemAddons.length > 0,
             variants: itemVariants,
             addons: itemAddons,
             commissionPct: mi.customCommissionPct != null ? mi.customCommissionPct : vendorCommissionPct,
             customCommissionPct: mi.customCommissionPct ?? null,
+            commissionType: effectiveType,
+            commissionFixed: effectiveFixed,
+            customCommissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : null,
+            customCommissionFixed: hasFixedOverride ? mi.customCommissionFixed : null,
           });
         }
       }
@@ -3272,7 +3494,17 @@ export class CatalogService {
   async addAdminVendorItem(vendorId: string, dto: CreateAdminVendorItemDto) {
     const [vendor] = await this.db.select().from(vendors).where(eq(vendors.id, vendorId)).limit(1);
     if (!vendor) throw new NotFoundException('Vendor not found');
-    const vendorCommissionPct = await this.resolveVendorCommissionPct(vendorId);
+    const vendorComm = await this.resolveVendorCommission(vendorId);
+    const vendorCommissionPct = vendorComm.commissionPct;
+
+    const itemCommType: 'percentage' | 'fixed' = dto.commissionType === 'fixed' ? 'fixed' : 'percentage';
+    const itemCommFixed = dto.commissionType === 'fixed' ? (dto.commissionFixed ?? 0) : null;
+    const itemCommPct =
+      dto.commissionType === 'fixed'
+        ? null
+        : dto.commissionPct !== undefined
+          ? dto.commissionPct
+          : null;
 
     const isRestaurantItem =
       dto.itemType === 'menu_item' || (vendor.businessType === 'restaurant' && dto.itemType !== 'grocery');
@@ -3321,7 +3553,10 @@ export class CatalogService {
           imageUrl: dto.imageUrl?.trim() || null,
           isVeg: dto.isVeg ?? true,
           isAvailable: dto.isAvailable ?? true,
-          commissionPct: dto.commissionPct !== undefined ? dto.commissionPct : null,
+          prepTimeMinutes: dto.prepTimeMinutes ?? null,
+          commissionPct: itemCommPct,
+          commissionType: itemCommType,
+          commissionFixed: itemCommFixed,
         })
         .returning();
 
@@ -3332,6 +3567,8 @@ export class CatalogService {
         await this.replaceAddons(item.id, dto.addons);
       }
 
+      const hasFixedOverride = item.commissionType === 'fixed' && item.commissionFixed != null;
+      const hasPctOverride = !hasFixedOverride && item.commissionPct != null;
       return {
         id: item.id,
         itemType: 'menu_item' as const,
@@ -3342,10 +3579,19 @@ export class CatalogService {
         available: item.isAvailable,
         imageUrl: item.imageUrl,
         isVeg: item.isVeg,
+        prepTimeMinutes: item.prepTimeMinutes ?? null,
         categoryId: targetCatId,
         isCustomisable: Boolean((dto.variants && dto.variants.length > 0) || (dto.addons && dto.addons.length > 0)),
         commissionPct: item.commissionPct != null ? item.commissionPct : vendorCommissionPct,
         customCommissionPct: item.commissionPct ?? null,
+        commissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : vendorComm.commissionType,
+        commissionFixed: hasFixedOverride
+          ? item.commissionFixed
+          : !hasPctOverride && vendorComm.commissionType === 'fixed'
+            ? vendorComm.commissionFixed
+            : null,
+        customCommissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : null,
+        customCommissionFixed: hasFixedOverride ? item.commissionFixed : null,
       };
     } else {
       // Grocery item
@@ -3389,13 +3635,25 @@ export class CatalogService {
         .limit(1);
 
       if (existingListing) {
+        const updateCommFields: any = {};
+        if (dto.commissionType === 'fixed') {
+          updateCommFields.commissionType = 'fixed';
+          updateCommFields.commissionFixed = dto.commissionFixed ?? 0;
+          updateCommFields.commissionPct = null;
+        } else if (dto.commissionType === 'percentage') {
+          updateCommFields.commissionType = 'percentage';
+          updateCommFields.commissionFixed = null;
+          updateCommFields.commissionPct = dto.commissionPct !== undefined ? dto.commissionPct : null;
+        } else if (dto.commissionPct !== undefined) {
+          updateCommFields.commissionPct = dto.commissionPct;
+        }
         const [updated] = await this.db
           .update(vendorProducts)
           .set({
             price: dto.price,
             stockQty: dto.stockQty ?? existingListing.stockQty,
             isAvailable: dto.isAvailable ?? true,
-            commissionPct: dto.commissionPct !== undefined ? dto.commissionPct : existingListing.commissionPct,
+            ...updateCommFields,
             lastRestockedAt: new Date(),
             updatedAt: new Date(),
           })
@@ -3403,6 +3661,8 @@ export class CatalogService {
           .returning();
         await this.saveGrocerySizes(vendor.id, updated.id, dto.sizes);
         const [prod] = await this.db.select().from(products).where(eq(products.id, productId)).limit(1);
+        const hasFixedOverride = updated.commissionType === 'fixed' && updated.commissionFixed != null;
+        const hasPctOverride = !hasFixedOverride && updated.commissionPct != null;
         return {
           id: updated.id,
           itemType: 'grocery' as const,
@@ -3417,6 +3677,14 @@ export class CatalogService {
           stockQty: updated.stockQty,
           commissionPct: updated.commissionPct != null ? updated.commissionPct : vendorCommissionPct,
           customCommissionPct: updated.commissionPct ?? null,
+          commissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : vendorComm.commissionType,
+          commissionFixed: hasFixedOverride
+            ? updated.commissionFixed
+            : !hasPctOverride && vendorComm.commissionType === 'fixed'
+              ? vendorComm.commissionFixed
+              : null,
+          customCommissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : null,
+          customCommissionFixed: hasFixedOverride ? updated.commissionFixed : null,
         };
       }
 
@@ -3428,7 +3696,9 @@ export class CatalogService {
           price: dto.price,
           stockQty: dto.stockQty ?? 100,
           isAvailable: dto.isAvailable ?? true,
-          commissionPct: dto.commissionPct !== undefined ? dto.commissionPct : null,
+          commissionPct: itemCommPct,
+          commissionType: itemCommType,
+          commissionFixed: itemCommFixed,
           lastRestockedAt: new Date(),
           updatedAt: new Date(),
         })
@@ -3436,6 +3706,8 @@ export class CatalogService {
 
       await this.saveGrocerySizes(vendor.id, createdListing.id, dto.sizes);
       const [prod] = await this.db.select().from(products).where(eq(products.id, productId)).limit(1);
+      const hasFixedOverride = createdListing.commissionType === 'fixed' && createdListing.commissionFixed != null;
+      const hasPctOverride = !hasFixedOverride && createdListing.commissionPct != null;
       return {
         id: createdListing.id,
         itemType: 'grocery' as const,
@@ -3450,6 +3722,14 @@ export class CatalogService {
         stockQty: createdListing.stockQty,
         commissionPct: createdListing.commissionPct != null ? createdListing.commissionPct : vendorCommissionPct,
         customCommissionPct: createdListing.commissionPct ?? null,
+        commissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : vendorComm.commissionType,
+        commissionFixed: hasFixedOverride
+          ? createdListing.commissionFixed
+          : !hasPctOverride && vendorComm.commissionType === 'fixed'
+            ? vendorComm.commissionFixed
+            : null,
+        customCommissionType: hasFixedOverride ? 'fixed' : hasPctOverride ? 'percentage' : null,
+        customCommissionFixed: hasFixedOverride ? createdListing.commissionFixed : null,
       };
     }
   }
@@ -3479,7 +3759,18 @@ export class CatalogService {
       if (dto.wholesalePrice !== undefined) vpUpdates.wholesalePrice = dto.wholesalePrice;
       if (dto.isAvailable !== undefined) vpUpdates.isAvailable = dto.isAvailable;
       if (dto.stockQty !== undefined) vpUpdates.stockQty = dto.stockQty;
-      if (dto.commissionPct !== undefined) vpUpdates.commissionPct = dto.commissionPct;
+      if (dto.commissionType === 'fixed') {
+        vpUpdates.commissionType = 'fixed';
+        vpUpdates.commissionFixed = dto.commissionFixed ?? 0;
+        vpUpdates.commissionPct = null;
+      } else if (dto.commissionType === 'percentage') {
+        vpUpdates.commissionType = 'percentage';
+        vpUpdates.commissionFixed = null;
+        if (dto.commissionPct !== undefined) vpUpdates.commissionPct = dto.commissionPct;
+      } else {
+        if (dto.commissionPct !== undefined) vpUpdates.commissionPct = dto.commissionPct;
+        if (dto.commissionFixed !== undefined) vpUpdates.commissionFixed = dto.commissionFixed;
+      }
 
       await this.db.update(vendorProducts).set(vpUpdates).where(eq(vendorProducts.id, vp.id));
 
@@ -3561,7 +3852,19 @@ export class CatalogService {
         }
         if (dto.isVeg !== undefined) miUpdates.isVeg = dto.isVeg;
         if (dto.isAvailable !== undefined) miUpdates.isAvailable = dto.isAvailable;
-        if (dto.commissionPct !== undefined) miUpdates.commissionPct = dto.commissionPct;
+        if (dto.prepTimeMinutes !== undefined) miUpdates.prepTimeMinutes = dto.prepTimeMinutes;
+        if (dto.commissionType === 'fixed') {
+          miUpdates.commissionType = 'fixed';
+          miUpdates.commissionFixed = dto.commissionFixed ?? 0;
+          miUpdates.commissionPct = null;
+        } else if (dto.commissionType === 'percentage') {
+          miUpdates.commissionType = 'percentage';
+          miUpdates.commissionFixed = null;
+          if (dto.commissionPct !== undefined) miUpdates.commissionPct = dto.commissionPct;
+        } else {
+          if (dto.commissionPct !== undefined) miUpdates.commissionPct = dto.commissionPct;
+          if (dto.commissionFixed !== undefined) miUpdates.commissionFixed = dto.commissionFixed;
+        }
 
         if (dto.categoryId !== undefined) {
           const [validCat] = await this.db
@@ -3756,6 +4059,7 @@ export class CatalogService {
         showInApp: dto.showInApp ?? true,
         displayOrder: dto.displayOrder ?? 0,
         imageUrl: dto.imageUrl ? dto.imageUrl.trim() : null,
+        avgPrepTimeMinutes: dto.avgPrepTimeMinutes ?? null,
       })
       .returning();
 
@@ -3769,16 +4073,26 @@ export class CatalogService {
       });
     }
 
-    // If commissionPct is provided, create a vendor-scoped revenue config rule
-    if (dto.commissionPct !== undefined && !isNaN(dto.commissionPct) && dto.commissionPct >= 0) {
+    // If commission (percentage or fixed) is provided, create a vendor-scoped revenue config rule
+    const createCommType: 'percentage' | 'fixed' = dto.commissionType === 'fixed' ? 'fixed' : 'percentage';
+    const hasCreateComm =
+      (createCommType === 'fixed' && dto.commissionFixed !== undefined && dto.commissionFixed !== null && !isNaN(dto.commissionFixed) && dto.commissionFixed >= 0) ||
+      (createCommType === 'percentage' && dto.commissionPct !== undefined && !isNaN(dto.commissionPct) && dto.commissionPct >= 0);
+    if (hasCreateComm) {
       try {
-        const commissionFraction = dto.commissionPct > 1 ? dto.commissionPct / 100 : dto.commissionPct;
+        const commissionFraction =
+          dto.commissionPct !== undefined && !isNaN(dto.commissionPct) && dto.commissionPct >= 0
+            ? (dto.commissionPct > 1 ? dto.commissionPct / 100 : dto.commissionPct)
+            : 0;
+        const commissionFixed = createCommType === 'fixed' ? (dto.commissionFixed ?? 0) : null;
         if (this.revenueConfig) {
           const currentResolved = await this.revenueConfig.resolve(vendor.id, null);
           await this.revenueConfig.create(adminUserId || vendor.userId, {
             scope: 'vendor',
             scopeRefId: vendor.id,
             commissionPct: commissionFraction,
+            commissionType: createCommType,
+            commissionFixed,
             deliveryFeeFlat: currentResolved.deliveryFeeFlat ?? 15,
             freeDeliveryThreshold: currentResolved.freeDeliveryThreshold ?? 99,
             deliveryFeeTier1: currentResolved.deliveryFeeTier1 ?? 10,
@@ -3794,6 +4108,8 @@ export class CatalogService {
             scope: 'vendor',
             scopeRefId: vendor.id,
             commissionPct: commissionFraction,
+            commissionType: createCommType,
+            commissionFixed,
             deliveryFeeFlat: 15,
             freeDeliveryThreshold: 99,
             deliveryFeeTier1: 10,
@@ -3950,6 +4266,7 @@ export class CatalogService {
     if (dto.bankAccount !== undefined) updateFields.bankAccount = dto.bankAccount ? dto.bankAccount.trim() : null;
     if (dto.bankIfsc !== undefined) updateFields.bankIfsc = dto.bankIfsc ? dto.bankIfsc.trim().toUpperCase() : null;
     if (dto.upiId !== undefined) updateFields.upiId = dto.upiId ? dto.upiId.trim() : null;
+    if (dto.avgPrepTimeMinutes !== undefined) updateFields.avgPrepTimeMinutes = dto.avgPrepTimeMinutes;
     if (dto.imageUrl !== undefined) {
       updateFields.imageUrl = dto.imageUrl ? dto.imageUrl.trim() : null;
       if (v.imageUrl && v.imageUrl !== updateFields.imageUrl) {
@@ -3974,16 +4291,42 @@ export class CatalogService {
       }
     }
 
-    if (dto.commissionPct !== undefined && !isNaN(dto.commissionPct) && dto.commissionPct >= 0) {
+    const hasCommUpdate =
+      dto.commissionType !== undefined ||
+      dto.commissionFixed !== undefined ||
+      (dto.commissionPct !== undefined && !isNaN(dto.commissionPct) && dto.commissionPct >= 0);
+    if (hasCommUpdate) {
       try {
-        const commissionFraction = dto.commissionPct > 1 ? dto.commissionPct / 100 : dto.commissionPct;
-        if (this.revenueConfig) {
-          const currentResolved = await this.revenueConfig.resolve(id, null);
-          if (Math.abs(currentResolved.commissionPct - commissionFraction) > 0.0001) {
+        const currentResolved = this.revenueConfig ? await this.revenueConfig.resolve(id, null) : null;
+        const nextType: 'percentage' | 'fixed' =
+          dto.commissionType !== undefined
+            ? dto.commissionType
+            : currentResolved?.commissionType === 'fixed'
+              ? 'fixed'
+              : 'percentage';
+        const nextPct =
+          dto.commissionPct !== undefined && !isNaN(dto.commissionPct) && dto.commissionPct >= 0
+            ? (dto.commissionPct > 1 ? dto.commissionPct / 100 : dto.commissionPct)
+            : (currentResolved?.commissionPct ?? 0);
+        const nextFixed =
+          nextType === 'fixed'
+            ? (dto.commissionFixed !== undefined && dto.commissionFixed !== null
+                ? dto.commissionFixed
+                : (currentResolved?.commissionFixed ?? 0))
+            : null;
+        const changed =
+          !currentResolved ||
+          currentResolved.commissionType !== nextType ||
+          Math.abs(currentResolved.commissionPct - nextPct) > 0.0001 ||
+          Math.abs((currentResolved.commissionFixed ?? 0) - (nextFixed ?? 0)) > 0.0001;
+        if (changed) {
+          if (this.revenueConfig && currentResolved) {
             await this.revenueConfig.create(adminUserId || v.userId, {
               scope: 'vendor',
               scopeRefId: id,
-              commissionPct: commissionFraction,
+              commissionPct: nextPct,
+              commissionType: nextType,
+              commissionFixed: nextFixed,
               deliveryFeeFlat: currentResolved.deliveryFeeFlat ?? 15,
               freeDeliveryThreshold: currentResolved.freeDeliveryThreshold ?? 99,
               deliveryFeeTier1: currentResolved.deliveryFeeTier1 ?? 10,
@@ -3994,23 +4337,25 @@ export class CatalogService {
               notes: 'Updated commission from vendor profile edit',
               effectiveFrom: new Date().toISOString(),
             });
+          } else {
+            await this.db.insert(revenueConfig).values({
+              scope: 'vendor',
+              scopeRefId: id,
+              commissionPct: nextPct,
+              commissionType: nextType,
+              commissionFixed: nextFixed,
+              deliveryFeeFlat: 15,
+              freeDeliveryThreshold: 99,
+              deliveryFeeTier1: 10,
+              deliveryFeeTier2: 15,
+              deliveryFeeTier3: 20,
+              minOrderValue: 50,
+              codThreshold: null,
+              notes: 'Updated commission from vendor profile edit',
+              effectiveFrom: new Date(),
+              createdBy: adminUserId || v.userId,
+            });
           }
-        } else {
-          await this.db.insert(revenueConfig).values({
-            scope: 'vendor',
-            scopeRefId: id,
-            commissionPct: commissionFraction,
-            deliveryFeeFlat: 15,
-            freeDeliveryThreshold: 99,
-            deliveryFeeTier1: 10,
-            deliveryFeeTier2: 15,
-            deliveryFeeTier3: 20,
-            minOrderValue: 50,
-            codThreshold: null,
-            notes: 'Updated commission from vendor profile edit',
-            effectiveFrom: new Date(),
-            createdBy: adminUserId || v.userId,
-          });
         }
       } catch (err) {
         console.error('[CatalogService] Failed to update vendor revenue config:', err);

@@ -5,8 +5,12 @@ import { DRIZZLE } from '../../config/database.module';
 import { revenueConfig, users } from '../../../drizzle/schema';
 import type { CreateRevenueConfigDto } from './dto/create-revenue-config.dto';
 
+export type CommissionType = 'percentage' | 'fixed';
+
 export interface ResolvedRevenueConfig {
   commissionPct: number;
+  commissionType: CommissionType;
+  commissionFixed: number | null;
   deliveryFeeFlat: number;
   freeDeliveryThreshold: number;
   deliveryFeeTier1: number; // <= 3km
@@ -20,6 +24,8 @@ export interface ResolvedRevenueConfig {
 // ₹10 (0-3km), ₹15 (3-5km), ₹20 (5+km).
 const DEFAULT_CONFIG: ResolvedRevenueConfig = {
   commissionPct: 0.1,
+  commissionType: 'percentage',
+  commissionFixed: null,
   deliveryFeeFlat: 15,
   freeDeliveryThreshold: 99,
   deliveryFeeTier1: 10,
@@ -40,6 +46,9 @@ export class RevenueConfigService {
         scope: dto.scope,
         scopeRefId: dto.scope === 'global' ? null : dto.scopeRefId,
         commissionPct: dto.commissionPct,
+        commissionType: dto.commissionType ?? 'percentage',
+        commissionFixed:
+          (dto.commissionType ?? 'percentage') === 'fixed' ? (dto.commissionFixed ?? 0) : null,
         deliveryFeeFlat: dto.deliveryFeeFlat,
         freeDeliveryThreshold: dto.freeDeliveryThreshold ?? 99,
         deliveryFeeTier1: dto.deliveryFeeTier1 ?? 10,
@@ -92,8 +101,11 @@ export class RevenueConfigService {
   }
 
   private toResolved(row: typeof revenueConfig.$inferSelect): ResolvedRevenueConfig {
+    const commissionType: CommissionType = row.commissionType === 'fixed' ? 'fixed' : 'percentage';
     return {
       commissionPct: row.commissionPct,
+      commissionType,
+      commissionFixed: commissionType === 'fixed' ? (row.commissionFixed ?? 0) : null,
       deliveryFeeFlat: row.deliveryFeeFlat,
       freeDeliveryThreshold: row.freeDeliveryThreshold ?? 99,
       deliveryFeeTier1: row.deliveryFeeTier1 ?? 10,

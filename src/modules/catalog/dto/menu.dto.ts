@@ -9,7 +9,9 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { MEAL_SLOTS } from '../meal-slots';
@@ -102,6 +104,13 @@ export class CreateMenuItemDto {
   @IsBoolean()
   isVeg?: boolean;
 
+  @IsOptional()
+  @ValidateIf((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  prepTimeMinutes?: number | null;
+
   // Meal slots the item is served in; omitted or [] = all day.
   @IsOptional()
   @IsArray()
@@ -151,6 +160,13 @@ export class UpdateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isAvailable?: boolean;
+
+  @IsOptional()
+  @ValidateIf((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  prepTimeMinutes?: number | null;
 
   // [] switches the item back to all day; omitted leaves it unchanged.
   @IsOptional()

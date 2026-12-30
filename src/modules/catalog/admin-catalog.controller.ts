@@ -10,6 +10,7 @@ import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
 import { RejectProductSuggestionDto } from './dto/product-suggestion.dto';
 import { ApproveCategorySuggestionDto } from './dto/category-suggestion.dto';
 import { CreateAdminVendorDto, ReorderVendorsDto, ResetAdminVendorPasswordDto, UpdateAdminVendorDto } from './dto/admin-vendor.dto';
+import { UpdateBusinessHoursDto } from './dto/business-hours.dto';
 import { CreateAdminVendorItemDto, UpdateAdminVendorItemDto, BulkDeleteAdminVendorItemsDto } from './dto/admin-vendor-item.dto';
 import { UpdateCatalogFeaturesDto } from './dto/catalog-features.dto';
 import { GrocerySizesService } from './grocery-sizes.service';
@@ -137,6 +138,11 @@ export class AdminCatalogController {
     @CurrentUser() user?: JwtAccessPayload,
   ) {
     return this.catalog.updateAdminVendor(id, dto, user?.sub);
+  }
+
+  @Patch('vendors/:id/business-hours')
+  updateVendorBusinessHours(@Param('id') id: string, @Body() dto: UpdateBusinessHoursDto) {
+    return this.catalog.updateBusinessHoursForVendorId(id, dto);
   }
 
   @Post('vendors/:id/password')
