@@ -24,6 +24,7 @@ const product_dto_1 = require("./dto/product.dto");
 const product_suggestion_dto_1 = require("./dto/product-suggestion.dto");
 const category_suggestion_dto_1 = require("./dto/category-suggestion.dto");
 const admin_vendor_dto_1 = require("./dto/admin-vendor.dto");
+const business_hours_dto_1 = require("./dto/business-hours.dto");
 const admin_vendor_item_dto_1 = require("./dto/admin-vendor-item.dto");
 const catalog_features_dto_1 = require("./dto/catalog-features.dto");
 const grocery_sizes_service_1 = require("./grocery-sizes.service");
@@ -103,6 +104,9 @@ let AdminCatalogController = class AdminCatalogController {
     }
     updateVendor(id, dto, user) {
         return this.catalog.updateAdminVendor(id, dto, user?.sub);
+    }
+    updateVendorBusinessHours(id, dto) {
+        return this.catalog.updateBusinessHoursForVendorId(id, dto);
     }
     resetVendorPassword(id, dto) {
         return this.catalog.resetAdminVendorPassword(id, dto.newPassword);
@@ -295,6 +299,14 @@ __decorate([
     __metadata("design:paramtypes", [String, admin_vendor_dto_1.UpdateAdminVendorDto, Object]),
     __metadata("design:returntype", void 0)
 ], AdminCatalogController.prototype, "updateVendor", null);
+__decorate([
+    (0, common_1.Patch)('vendors/:id/business-hours'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, business_hours_dto_1.UpdateBusinessHoursDto]),
+    __metadata("design:returntype", void 0)
+], AdminCatalogController.prototype, "updateVendorBusinessHours", null);
 __decorate([
     (0, common_1.Post)('vendors/:id/password'),
     __param(0, (0, common_1.Param)('id')),

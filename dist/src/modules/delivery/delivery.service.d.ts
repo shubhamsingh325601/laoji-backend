@@ -250,6 +250,8 @@ export declare class DeliveryService {
             walletAmount: number;
             platformCommission: number;
             commissionPct: number;
+            commissionType: string;
+            commissionFixed: number | null;
             couponCode: string | null;
             discount: number;
             total: number;
@@ -273,6 +275,8 @@ export declare class DeliveryService {
             walletAmount: number;
             platformCommission: number;
             commissionPct: number;
+            commissionType: string;
+            commissionFixed: number | null;
             couponCode: string | null;
             discount: number;
             total: number;
@@ -336,7 +340,7 @@ export declare class DeliveryService {
         kycDocuments: {
             id: string;
             userId: string;
-            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+            role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
             docType: string;
             secureUrl: string;
             publicId: string;
@@ -364,6 +368,7 @@ export declare class DeliveryService {
         id: string;
         createdAt: Date;
         userId: string;
+        updatedAt: Date;
         kycStatus: "pending" | "verified" | "rejected";
         vehicleType: string;
         vehicleNumber: string | null;
@@ -376,7 +381,6 @@ export declare class DeliveryService {
         isOnline: boolean;
         currentLat: number | null;
         currentLng: number | null;
-        updatedAt: Date;
     }>;
     updateAdminPartner(id: string, dto: {
         name?: string;

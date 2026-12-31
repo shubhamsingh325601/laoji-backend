@@ -1,6 +1,6 @@
 import type { JwtAccessPayload } from '../auth/auth.types';
 import { CatalogService } from './catalog.service';
-import { UpdateVendorLocationDto, UpsertVendorProfileDto } from './dto/vendor-profile.dto';
+import { UpdateAvgPrepTimeDto, UpdateVendorLocationDto, UpsertVendorProfileDto } from './dto/vendor-profile.dto';
 import { UpdateBusinessHoursDto } from './dto/business-hours.dto';
 import { CreateVendorCustomProductDto, RestockVendorProductDto, UpdateVendorCustomProductDto, UpdateVendorProductDto, UpsertVendorProductDto } from './dto/vendor-product.dto';
 import { CreateCategoryDto, CreateVendorCategoryDto, UpdateCategoryDto, UpdateVendorCategoryDto } from './dto/category.dto';
@@ -13,17 +13,17 @@ export declare class VendorCatalogController {
     upsertProfile(user: JwtAccessPayload, dto: UpsertVendorProfileDto): Promise<{
         id: string;
         createdAt: Date;
-        userId: string;
-        businessName: string;
-        ownerName: string;
         type: "grocery" | "restaurant" | "both";
-        shopAddress: string | null;
-        gstNumber: string | null;
+        userId: string;
+        kycStatus: "pending" | "verified" | "rejected";
         aadhaarNumber: string | null;
         bankAccount: string | null;
         bankIfsc: string | null;
         upiId: string | null;
-        kycStatus: "pending" | "verified" | "rejected";
+        businessName: string;
+        ownerName: string;
+        shopAddress: string | null;
+        gstNumber: string | null;
         pickupLat: number;
         pickupLng: number;
         radiusKm: number;
@@ -39,9 +39,15 @@ export declare class VendorCatalogController {
         scheduleState: boolean | null;
         imageUrl: string | null;
         businessType: string;
+        avgPrepTimeMinutes: number | null;
     }>;
     myProfile(user: JwtAccessPayload): Promise<{
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         isOpenNow: boolean;
         locationIsDefault: boolean;
         email: string | null;
@@ -107,6 +113,41 @@ export declare class VendorCatalogController {
         scheduleState: boolean | null;
         imageUrl: string | null;
         businessType: string;
+        avgPrepTimeMinutes: number | null;
+        createdAt: Date;
+    }>;
+    updatePrepTime(user: JwtAccessPayload, dto: UpdateAvgPrepTimeDto): Promise<{
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
+        isOpenNow: boolean;
+        id: string;
+        userId: string;
+        businessName: string;
+        ownerName: string;
+        type: "grocery" | "restaurant" | "both";
+        shopAddress: string | null;
+        gstNumber: string | null;
+        aadhaarNumber: string | null;
+        bankAccount: string | null;
+        bankIfsc: string | null;
+        upiId: string | null;
+        kycStatus: "pending" | "verified" | "rejected";
+        pickupLat: number;
+        pickupLng: number;
+        radiusKm: number;
+        isOpen: boolean;
+        showInApp: boolean;
+        displayOrder: number;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
+        scheduleState: boolean | null;
+        imageUrl: string | null;
+        businessType: string;
         createdAt: Date;
     }>;
     updateLocation(user: JwtAccessPayload, dto: UpdateVendorLocationDto): Promise<{
@@ -138,6 +179,7 @@ export declare class VendorCatalogController {
         scheduleState: boolean | null;
         imageUrl: string | null;
         businessType: string;
+        avgPrepTimeMinutes: number | null;
         createdAt: Date;
     }>;
     deleteAccount(user: JwtAccessPayload): Promise<{
@@ -207,7 +249,9 @@ export declare class VendorCatalogController {
     }[]>;
     myListings(user: JwtAccessPayload): Promise<{
         sizes: import("./grocery-sizes.service").AdminGrocerySize[];
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -215,9 +259,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -231,8 +275,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -243,7 +287,9 @@ export declare class VendorCatalogController {
         lastRestockedAt: Date | null;
     }[]>;
     upsertListing(user: JwtAccessPayload, dto: UpsertVendorProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -251,9 +297,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -267,8 +313,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -279,7 +325,9 @@ export declare class VendorCatalogController {
         lastRestockedAt: Date | null;
     }>;
     createNewProduct(user: JwtAccessPayload, dto: CreateGroceryProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -287,9 +335,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -303,8 +351,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -315,7 +363,9 @@ export declare class VendorCatalogController {
         lastRestockedAt: Date | null;
     }>;
     updateListing(user: JwtAccessPayload, id: string, dto: UpdateVendorProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -323,9 +373,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -339,8 +389,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -351,7 +401,9 @@ export declare class VendorCatalogController {
         lastRestockedAt: Date | null;
     }>;
     restockListing(user: JwtAccessPayload, id: string, dto: RestockVendorProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -359,9 +411,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -375,8 +427,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -424,7 +476,9 @@ export declare class VendorCatalogController {
         message: string;
     }>;
     createCustomProduct(user: JwtAccessPayload, dto: CreateVendorCustomProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -432,9 +486,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -448,8 +502,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -460,7 +514,9 @@ export declare class VendorCatalogController {
         lastRestockedAt: Date | null;
     }>;
     updateCustomProduct(user: JwtAccessPayload, productId: string, dto: UpdateVendorCustomProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -468,9 +524,9 @@ export declare class VendorCatalogController {
             name: string;
             status: "active" | "inactive";
             createdAt: Date;
+            description: string | null;
             imageUrl: string | null;
             ownerVendorId: string | null;
-            description: string | null;
             unit: string;
             size: string | null;
             mrp: number | null;
@@ -484,8 +540,8 @@ export declare class VendorCatalogController {
         isOwnProduct: boolean;
         id: string;
         updatedAt: Date;
-        wholesalePrice: number | null;
         vendorId: string;
+        wholesalePrice: number | null;
         productId: string;
         price: number;
         stockQty: number;
@@ -503,14 +559,14 @@ export declare class VendorCatalogController {
         name: string;
         status: "pending" | "rejected" | "approved";
         createdAt: Date;
+        imageUrl: string | null;
+        vendorId: string;
         rejectionReason: string | null;
         reviewedBy: string | null;
         reviewedAt: Date | null;
-        imageUrl: string | null;
         categoryId: string;
         unit: string;
         size: string | null;
-        vendorId: string;
         productId: string | null;
     }>;
     myProductSuggestions(user: JwtAccessPayload): Promise<{
@@ -533,12 +589,12 @@ export declare class VendorCatalogController {
         name: string;
         status: "pending" | "rejected" | "approved";
         createdAt: Date;
+        businessType: string;
+        vendorId: string;
         rejectionReason: string | null;
         reviewedBy: string | null;
         reviewedAt: Date | null;
-        businessType: string;
         categoryId: string | null;
-        vendorId: string;
         note: string | null;
     }>;
     myCategorySuggestions(user: JwtAccessPayload): Promise<{

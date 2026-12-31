@@ -14,9 +14,13 @@ export declare class UpsertVendorProfileDto {
     upiId?: string;
     imageUrl?: string;
     businessType?: string;
+    avgPrepTimeMinutes?: number | null;
 }
 export declare class UpdateVendorLocationDto {
     pickupLat: number;
     pickupLng: number;
+}
+export declare class UpdateAvgPrepTimeDto {
+    avgPrepTimeMinutes: number | null;
 }
 export {};

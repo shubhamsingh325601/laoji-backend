@@ -26,6 +26,8 @@ export declare class DeliveryOrderController {
             walletAmount: number;
             platformCommission: number;
             commissionPct: number;
+            commissionType: string;
+            commissionFixed: number | null;
             couponCode: string | null;
             discount: number;
             total: number;
@@ -49,6 +51,8 @@ export declare class DeliveryOrderController {
             walletAmount: number;
             platformCommission: number;
             commissionPct: number;
+            commissionType: string;
+            commissionFixed: number | null;
             couponCode: string | null;
             discount: number;
             total: number;

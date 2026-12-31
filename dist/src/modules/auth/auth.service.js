@@ -50,6 +50,7 @@ const common_1 = require("@nestjs/common");
 const notification_service_1 = require("../notification/notification.service");
 const uploads_service_1 = require("../uploads/uploads.service");
 const vendor_onboarding_1 = require("../notification/templates/push/vendor-onboarding");
+const password_reset_otp_1 = require("../notification/templates/email/password-reset-otp");
 const config_1 = require("@nestjs/config");
 const jwt_1 = require("@nestjs/jwt");
 const drizzle_orm_1 = require("drizzle-orm");
@@ -608,8 +609,23 @@ let AuthService = class AuthService {
         const tokens = await this.issueTokens(userId, 'vendor');
         return { tokens, userId, role: 'vendor', vendor: vendorRecord };
     }
+    maskEmail(email) {
+        const [local, domain] = email.split('@');
+        if (!domain)
+            return '***';
+        if (local.length <= 2)
+            return `${local[0] ?? '*'}***@${domain}`;
+        return `${local[0]}${'*'.repeat(Math.min(local.length - 2, 4))}${local[local.length - 1]}@${domain}`;
+    }
+    forgotPasswordOtpKey(user) {
+        return (user.phone?.trim() || user.id).slice(0, 20);
+    }
     async requestForgotPassword(phoneOrEmail, role = 'vendor') {
         const trimmedInput = phoneOrEmail.trim().toLowerCase();
+        if (!trimmedInput) {
+            throw new common_1.BadRequestException('Please enter your registered email address');
+        }
+        const isEmail = trimmedInput.includes('@');
         const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
         if (role === 'area_manager') {
             const [manager] = await this.db
@@ -646,28 +662,47 @@ let AuthService = class AuthService {
         const [user] = await this.db
             .select()
             .from(schema_1.users)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.users.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
+            .where((0, drizzle_orm_1.and)(isEmail
+            ? (0, drizzle_orm_1.ilike)(schema_1.users.email, trimmedInput)
+            : (0, drizzle_orm_1.eq)(schema_1.users.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
             .limit(1);
         if (!user) {
-            throw new common_1.NotFoundException('No account found with this phone number');
+            throw new common_1.NotFoundException(isEmail
+                ? 'No account found with this email address'
+                : 'No account found with this phone number');
         }
-        const testMode = this.config.get('NODE_ENV') !== 'production' ||
-            this.config.get('OTP_TEST_MODE') === true;
-        const code = testMode ? '123456' : String((0, crypto_1.randomInt)(0, 1_000_000)).padStart(6, '0');
+        if (!user.email?.trim()) {
+            throw new common_1.BadRequestException('No email address is registered for this account. Please add your email in your profile or contact support.');
+        }
+        if (!this.notifications) {
+            throw new common_1.ServiceUnavailableException('Email service is temporarily unavailable. Please try again later.');
+        }
+        const code = String((0, crypto_1.randomInt)(0, 1_000_000)).padStart(6, '0');
         const codeHash = await bcrypt.hash(code, 10);
         await this.db.insert(schema_1.otpCodes).values({
-            phone: cleanPhone,
+            phone: this.forgotPasswordOtpKey(user),
             purpose: `reset_password:${role}`,
             codeHash,
             expiresAt: new Date(Date.now() + OTP_TTL_MS),
         });
+        const emailResult = await this.notifications.sendDirectEmail(user.email.trim(), (0, password_reset_otp_1.passwordResetOtpEmail)({
+            code,
+            name: user.name,
+            role,
+            expiresInMinutes: OTP_TTL_MS / 60_000,
+        }));
+        if (!emailResult.ok) {
+            throw new common_1.ServiceUnavailableException('Could not send verification code email right now. Please try again later.');
+        }
+        const maskedEmail = this.maskEmail(user.email.trim());
         return {
-            message: 'Password reset code has been sent to your mobile number',
-            ...(testMode ? { devOtp: code } : {}),
+            message: `Password reset verification code sent to ${maskedEmail}`,
+            maskedEmail,
         };
     }
     async resetPasswordWithOtp(phoneOrEmail, code, newPassword, role = 'vendor') {
         const trimmedInput = phoneOrEmail.trim().toLowerCase();
+        const isEmail = trimmedInput.includes('@');
         const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
         if (role === 'area_manager') {
             const [manager] = await this.db
@@ -731,10 +766,20 @@ let AuthService = class AuthService {
             const tokens = await this.issueTokens(managerUser.id, 'area_manager');
             return { tokens, userId: managerUser.id, role: 'area_manager', message: 'Password reset successfully' };
         }
+        const [user] = await this.db
+            .select()
+            .from(schema_1.users)
+            .where((0, drizzle_orm_1.and)(isEmail
+            ? (0, drizzle_orm_1.ilike)(schema_1.users.email, trimmedInput)
+            : (0, drizzle_orm_1.eq)(schema_1.users.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
+            .limit(1);
+        if (!user) {
+            throw new common_1.NotFoundException('User account not found');
+        }
         const [otp] = await this.db
             .select()
             .from(schema_1.otpCodes)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.otpCodes.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.otpCodes.purpose, `reset_password:${role}`), (0, drizzle_orm_1.isNull)(schema_1.otpCodes.consumedAt), (0, drizzle_orm_1.gt)(schema_1.otpCodes.expiresAt, new Date())))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.otpCodes.phone, this.forgotPasswordOtpKey(user)), (0, drizzle_orm_1.eq)(schema_1.otpCodes.purpose, `reset_password:${role}`), (0, drizzle_orm_1.isNull)(schema_1.otpCodes.consumedAt), (0, drizzle_orm_1.gt)(schema_1.otpCodes.expiresAt, new Date())))
             .orderBy((0, drizzle_orm_1.desc)(schema_1.otpCodes.createdAt))
             .limit(1);
         if (!otp) {
@@ -752,18 +797,11 @@ let AuthService = class AuthService {
             throw new common_1.BadRequestException('Incorrect verification code');
         }
         await this.db.update(schema_1.otpCodes).set({ consumedAt: new Date() }).where((0, drizzle_orm_1.eq)(schema_1.otpCodes.id, otp.id));
-        const [user] = await this.db
-            .select()
-            .from(schema_1.users)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.users.phone, cleanPhone), (0, drizzle_orm_1.eq)(schema_1.users.role, role)))
-            .limit(1);
-        if (!user) {
-            throw new common_1.NotFoundException('User account not found');
-        }
         const passwordHash = await bcrypt.hash(newPassword, 10);
         await this.db.update(schema_1.users).set({ passwordHash }).where((0, drizzle_orm_1.eq)(schema_1.users.id, user.id));
         const tokens = await this.issueTokens(user.id, user.role);
-        return { tokens, userId: user.id, role: user.role, message: 'Password reset successfully' };
+        const { passwordHash: _hash, ...safeUser } = user;
+        return { tokens, userId: user.id, role: user.role, user: safeUser, message: 'Password reset successfully' };
     }
     async refresh(refreshToken) {
         let payload;

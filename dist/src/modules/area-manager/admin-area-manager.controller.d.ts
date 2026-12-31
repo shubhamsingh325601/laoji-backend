@@ -31,13 +31,13 @@ export declare class AdminAreaManagerController {
     create(dto: CreateAreaManagerDto): Promise<{
         id: string;
         name: string;
-        email: string;
         phone: string;
-        pincode: string;
+        email: string;
         passwordHash: string | null;
+        createdAt: Date;
+        pincode: string;
         serviceAreaId: string | null;
         isActive: boolean;
-        createdAt: Date;
         updatedAt: Date;
     }>;
     update(id: string, dto: UpdateAreaManagerDto): Promise<{

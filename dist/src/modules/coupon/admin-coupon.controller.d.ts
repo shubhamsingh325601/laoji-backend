@@ -35,7 +35,7 @@ export declare class AdminCouponController {
         vendorOwnerName: string | null;
         beneficiaryName: string | null;
         beneficiaryPhone: string | null;
-        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
+        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin" | null;
     }[]>;
     listByVendor(vendorId: string): Promise<{
         id: string;
@@ -57,13 +57,13 @@ export declare class AdminCouponController {
     create(dto: CreateCouponDto): Promise<{
         id: string;
         createdAt: Date;
-        expiresAt: Date | null;
-        showInApp: boolean;
         description: string | null;
-        vendorId: string | null;
-        customerId: string | null;
-        minOrderValue: number;
+        expiresAt: Date | null;
         isActive: boolean;
+        showInApp: boolean;
+        customerId: string | null;
+        vendorId: string | null;
+        minOrderValue: number;
         code: string;
         discountType: string;
         discountValue: number;

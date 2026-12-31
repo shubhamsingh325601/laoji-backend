@@ -136,8 +136,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -165,6 +165,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -188,6 +190,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -212,6 +216,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -293,8 +299,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -322,6 +328,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -400,8 +408,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -429,6 +437,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -452,6 +462,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -476,6 +488,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -556,8 +570,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -585,6 +599,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -663,8 +679,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -692,6 +708,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;
@@ -759,8 +777,8 @@ export declare class CustomerOrderController {
             id: string;
             groceryOrderId: string | null;
             foodOrderId: string | null;
-            provider: "cod" | "upi_deeplink" | "razorpay" | "wallet";
-            status: "pending" | "failed" | "pending_cod" | "paid" | "collected" | "refund_pending" | "refunded";
+            provider: "upi_deeplink" | "cod" | "razorpay" | "wallet";
+            status: "pending" | "failed" | "paid" | "pending_cod" | "collected" | "refund_pending" | "refunded";
             amount: number;
             upiDeepLink: string | null;
             providerRef: string | null;
@@ -788,6 +806,8 @@ export declare class CustomerOrderController {
         walletAmount: number;
         platformCommission: number;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         couponCode: string | null;
         discount: number;
         total: number;

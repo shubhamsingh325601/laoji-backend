@@ -107,6 +107,7 @@ class CreateMenuItemDto {
     price;
     imageUrl;
     isVeg;
+    prepTimeMinutes;
     mealSlots;
     addons;
     variants;
@@ -143,6 +144,14 @@ __decorate([
 ], CreateMenuItemDto.prototype, "isVeg", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], CreateMenuItemDto.prototype, "prepTimeMinutes", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsArray)(),
     (0, class_validator_1.IsIn)(meal_slots_1.MEAL_SLOTS, { each: true }),
     __metadata("design:type", Array)
@@ -169,6 +178,7 @@ class UpdateMenuItemDto {
     imageUrl;
     isVeg;
     isAvailable;
+    prepTimeMinutes;
     mealSlots;
     addons;
     variants;
@@ -211,6 +221,14 @@ __decorate([
     (0, class_validator_1.IsBoolean)(),
     __metadata("design:type", Boolean)
 ], UpdateMenuItemDto.prototype, "isAvailable", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], UpdateMenuItemDto.prototype, "prepTimeMinutes", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsArray)(),

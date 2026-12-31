@@ -83,6 +83,9 @@ let OrderService = class OrderService {
             .limit(1);
         if (!address)
             throw new common_1.BadRequestException('Delivery address not found');
+        if (!address.lat || !address.lng) {
+            throw new common_1.BadRequestException('Your delivery address is missing location coordinates — please edit and re-save your address');
+        }
         const candidate = await this.allocation.findBestVendor(dto.items, address.lat, address.lng, [], customerId);
         if (!candidate) {
             throw new common_1.BadRequestException('No vendor can currently fulfill this cart within your delivery area — try adjusting your cart or address');
@@ -185,22 +188,46 @@ let OrderService = class OrderService {
         this.assertOrderable(priced);
         const { candidate, revenue, subtotal, deliveryFee, discount, total } = priced;
         const commissionPct = revenue.commissionPct;
+        const commissionType = revenue.commissionType === 'fixed' ? 'fixed' : 'percentage';
+        const commissionFixed = commissionType === 'fixed' ? (revenue.commissionFixed ?? 0) : null;
         const productIds = dto.items.map((i) => i.productId);
         const vpRows = productIds.length
             ? await this.db
-                .select({ productId: schema_1.vendorProducts.productId, commissionPct: schema_1.vendorProducts.commissionPct })
+                .select({
+                productId: schema_1.vendorProducts.productId,
+                commissionPct: schema_1.vendorProducts.commissionPct,
+                commissionType: schema_1.vendorProducts.commissionType,
+                commissionFixed: schema_1.vendorProducts.commissionFixed,
+            })
                 .from(schema_1.vendorProducts)
                 .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.vendorProducts.vendorId, candidate.vendorId), (0, drizzle_orm_1.inArray)(schema_1.vendorProducts.productId, productIds)))
             : [];
-        const vpCommMap = new Map(vpRows.map((r) => [r.productId, r.commissionPct]));
+        const vpCommMap = new Map(vpRows.map((r) => [r.productId, r]));
         let calculatedPlatformCommission = 0;
+        let defaultSubtotal = 0;
+        let anyDefaultItem = false;
         for (const line of dto.items) {
             const lineSubtotal = (candidate.unitPrices.get(line.productId) ?? 0) * line.qty;
-            const customComm = vpCommMap.get(line.productId);
-            const effectiveRate = customComm != null
-                ? (customComm > 1 ? customComm / 100 : customComm)
-                : commissionPct;
-            calculatedPlatformCommission += lineSubtotal * effectiveRate;
+            const custom = vpCommMap.get(line.productId);
+            if (custom?.commissionType === 'fixed' && custom.commissionFixed != null) {
+                calculatedPlatformCommission += custom.commissionFixed * line.qty;
+            }
+            else if (custom?.commissionPct != null) {
+                const effectiveRate = custom.commissionPct > 1 ? custom.commissionPct / 100 : custom.commissionPct;
+                calculatedPlatformCommission += lineSubtotal * effectiveRate;
+            }
+            else {
+                anyDefaultItem = true;
+                defaultSubtotal += lineSubtotal;
+            }
+        }
+        if (anyDefaultItem) {
+            if (commissionType === 'fixed') {
+                calculatedPlatformCommission += commissionFixed ?? 0;
+            }
+            else {
+                calculatedPlatformCommission += defaultSubtotal * commissionPct;
+            }
         }
         try {
             const [order] = await this.db
@@ -213,6 +240,8 @@ let OrderService = class OrderService {
                 deliveryFee,
                 platformCommission: Math.round(calculatedPlatformCommission * 100) / 100,
                 commissionPct,
+                commissionType,
+                commissionFixed,
                 couponCode: priced.coupon?.code ?? null,
                 discount,
                 total,
@@ -272,6 +301,9 @@ let OrderService = class OrderService {
             .limit(1);
         if (!address)
             throw new common_1.BadRequestException('Delivery address not found');
+        if (!address.lat || !address.lng) {
+            throw new common_1.BadRequestException('Your delivery address is missing location coordinates — please edit and re-save your address');
+        }
         const [restaurant] = await this.db.select().from(schema_1.restaurants).where((0, drizzle_orm_1.eq)(schema_1.restaurants.id, dto.restaurantId)).limit(1);
         if (!restaurant)
             throw new common_1.BadRequestException('Restaurant not available');
@@ -369,22 +401,46 @@ let OrderService = class OrderService {
         this.assertOrderable(pricing);
         const { subtotal, deliveryFee, discount, total } = pricing;
         const commissionPct = revenue.commissionPct;
+        const commissionType = revenue.commissionType === 'fixed' ? 'fixed' : 'percentage';
+        const commissionFixed = commissionType === 'fixed' ? (revenue.commissionFixed ?? 0) : null;
         const menuItemIds = orderItemRows.map((i) => i.menuItemId);
         const miRows = menuItemIds.length
             ? await this.db
-                .select({ id: schema_1.menuItems.id, commissionPct: schema_1.menuItems.commissionPct })
+                .select({
+                id: schema_1.menuItems.id,
+                commissionPct: schema_1.menuItems.commissionPct,
+                commissionType: schema_1.menuItems.commissionType,
+                commissionFixed: schema_1.menuItems.commissionFixed,
+            })
                 .from(schema_1.menuItems)
                 .where((0, drizzle_orm_1.inArray)(schema_1.menuItems.id, menuItemIds))
             : [];
-        const miCommMap = new Map(miRows.map((r) => [r.id, r.commissionPct]));
+        const miCommMap = new Map(miRows.map((r) => [r.id, r]));
         let calculatedPlatformCommission = 0;
+        let defaultSubtotal = 0;
+        let anyDefaultItem = false;
         for (const row of orderItemRows) {
             const lineSubtotal = row.unitPrice * row.qty;
-            const customComm = miCommMap.get(row.menuItemId);
-            const effectiveRate = customComm != null
-                ? (customComm > 1 ? customComm / 100 : customComm)
-                : commissionPct;
-            calculatedPlatformCommission += lineSubtotal * effectiveRate;
+            const custom = miCommMap.get(row.menuItemId);
+            if (custom?.commissionType === 'fixed' && custom.commissionFixed != null) {
+                calculatedPlatformCommission += custom.commissionFixed * row.qty;
+            }
+            else if (custom?.commissionPct != null) {
+                const effectiveRate = custom.commissionPct > 1 ? custom.commissionPct / 100 : custom.commissionPct;
+                calculatedPlatformCommission += lineSubtotal * effectiveRate;
+            }
+            else {
+                anyDefaultItem = true;
+                defaultSubtotal += lineSubtotal;
+            }
+        }
+        if (anyDefaultItem) {
+            if (commissionType === 'fixed') {
+                calculatedPlatformCommission += commissionFixed ?? 0;
+            }
+            else {
+                calculatedPlatformCommission += defaultSubtotal * commissionPct;
+            }
         }
         try {
             const [order] = await this.db
@@ -397,6 +453,8 @@ let OrderService = class OrderService {
                 deliveryFee,
                 platformCommission: Math.round(calculatedPlatformCommission * 100) / 100,
                 commissionPct,
+                commissionType,
+                commissionFixed,
                 couponCode: pricing.coupon?.code ?? null,
                 discount,
                 total,

@@ -25,6 +25,9 @@ class CreateAdminVendorDto {
     pickupLng;
     deliveryRadiusKm;
     commissionPct;
+    commissionType;
+    commissionFixed;
+    avgPrepTimeMinutes;
     kycStatus;
     gstNumber;
     aadhaarNumber;
@@ -101,6 +104,26 @@ __decorate([
 ], CreateAdminVendorDto.prototype, "commissionPct", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['percentage', 'fixed']),
+    __metadata("design:type", String)
+], CreateAdminVendorDto.prototype, "commissionType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionFixed !== null && o.commissionFixed !== undefined),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Object)
+], CreateAdminVendorDto.prototype, "commissionFixed", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], CreateAdminVendorDto.prototype, "avgPrepTimeMinutes", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsIn)(['unverified', 'pending', 'verified', 'rejected']),
     __metadata("design:type", String)
 ], CreateAdminVendorDto.prototype, "kycStatus", void 0);
@@ -157,6 +180,9 @@ class UpdateAdminVendorDto {
     pickupLng;
     deliveryRadiusKm;
     commissionPct;
+    commissionType;
+    commissionFixed;
+    avgPrepTimeMinutes;
     cashbackPct;
     discountPct;
     minOrderValue;
@@ -240,6 +266,26 @@ __decorate([
     (0, class_validator_1.IsNumber)(),
     __metadata("design:type", Number)
 ], UpdateAdminVendorDto.prototype, "commissionPct", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['percentage', 'fixed']),
+    __metadata("design:type", String)
+], UpdateAdminVendorDto.prototype, "commissionType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionFixed !== null && o.commissionFixed !== undefined),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Object)
+], UpdateAdminVendorDto.prototype, "commissionFixed", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], UpdateAdminVendorDto.prototype, "avgPrepTimeMinutes", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsNumber)(),

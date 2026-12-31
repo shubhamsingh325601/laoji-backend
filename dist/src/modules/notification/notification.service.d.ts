@@ -70,7 +70,7 @@ export declare class NotificationService {
         link?: string;
     }): Promise<{
         sentCount: number;
-        target: "customer" | "vendor" | "delivery_partner" | "restaurant" | "user" | "all";
+        target: "customer" | "vendor" | "delivery_partner" | "user" | "restaurant" | "all";
         channels: ("email" | "push" | "sms")[];
         message: string;
     }>;

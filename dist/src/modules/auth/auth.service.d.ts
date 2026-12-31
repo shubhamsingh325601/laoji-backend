@@ -81,14 +81,18 @@ export declare class AuthService {
         role: UserRole;
         vendor: any;
     }>;
+    private maskEmail;
+    private forgotPasswordOtpKey;
     requestForgotPassword(phoneOrEmail: string, role?: OtpRole): Promise<{
         message: string;
+        maskedEmail?: string;
         devOtp?: string;
     }>;
     resetPasswordWithOtp(phoneOrEmail: string, code: string, newPassword: string, role?: OtpRole): Promise<{
         tokens: TokenPair;
         userId: string;
         role: UserRole;
+        user?: any;
         message: string;
     }>;
     refresh(refreshToken: string): Promise<TokenPair>;
@@ -96,7 +100,7 @@ export declare class AuthService {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+        role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -114,7 +118,7 @@ export declare class AuthService {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+        role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;
@@ -135,7 +139,7 @@ export declare class AuthService {
         id: string;
         phone: string | null;
         email: string | null;
-        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+        role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
         status: "active" | "suspended";
         name: string | null;
         city: string | null;

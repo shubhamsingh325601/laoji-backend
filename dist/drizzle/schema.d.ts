@@ -81,7 +81,7 @@ export declare const users: import("drizzle-orm/pg-core").PgTableWithColumns<{
             tableName: "users";
             dataType: "string";
             columnType: "PgEnumColumn";
-            data: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+            data: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
             driverParam: string;
             notNull: true;
             hasDefault: false;
@@ -755,7 +755,7 @@ export declare const kycDocuments: import("drizzle-orm/pg-core").PgTableWithColu
             tableName: "kyc_documents";
             dataType: "string";
             columnType: "PgEnumColumn";
-            data: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+            data: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
             driverParam: string;
             notNull: true;
             hasDefault: false;
@@ -1317,6 +1317,23 @@ export declare const vendors: import("drizzle-orm/pg-core").PgTableWithColumns<{
         }, {}, {
             length: 50;
         }>;
+        avgPrepTimeMinutes: import("drizzle-orm/pg-core").PgColumn<{
+            name: "avg_prep_time_minutes";
+            tableName: "vendors";
+            dataType: "number";
+            columnType: "PgInteger";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         createdAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "created_at";
             tableName: "vendors";
@@ -2228,6 +2245,42 @@ export declare const vendorProducts: import("drizzle-orm/pg-core").PgTableWithCo
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        commissionType: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_type";
+            tableName: "vendor_products";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
+        commissionFixed: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_fixed";
+            tableName: "vendor_products";
+            dataType: "number";
+            columnType: "PgDoublePrecision";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         offerTag: import("drizzle-orm/pg-core").PgColumn<{
             name: "offer_tag";
             tableName: "vendor_products";
@@ -2709,6 +2762,59 @@ export declare const menuItems: import("drizzle-orm/pg-core").PgTableWithColumns
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        commissionType: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_type";
+            tableName: "menu_items";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
+        commissionFixed: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_fixed";
+            tableName: "menu_items";
+            dataType: "number";
+            columnType: "PgDoublePrecision";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        prepTimeMinutes: import("drizzle-orm/pg-core").PgColumn<{
+            name: "prep_time_minutes";
+            tableName: "menu_items";
+            dataType: "number";
+            columnType: "PgInteger";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         mealSlots: import("drizzle-orm/pg-core").PgColumn<{
             name: "meal_slots";
             tableName: "menu_items";
@@ -3090,6 +3196,42 @@ export declare const groceryOrders: import("drizzle-orm/pg-core").PgTableWithCol
             driverParam: string | number;
             notNull: true;
             hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        commissionType: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_type";
+            tableName: "grocery_orders";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
+        commissionFixed: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_fixed";
+            tableName: "grocery_orders";
+            dataType: "number";
+            columnType: "PgDoublePrecision";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
+            hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
@@ -3682,6 +3824,42 @@ export declare const foodOrders: import("drizzle-orm/pg-core").PgTableWithColumn
             driverParam: string | number;
             notNull: true;
             hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        commissionType: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_type";
+            tableName: "food_orders";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
+        commissionFixed: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_fixed";
+            tableName: "food_orders";
+            dataType: "number";
+            columnType: "PgDoublePrecision";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
+            hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
@@ -4805,6 +4983,42 @@ export declare const revenueConfig: import("drizzle-orm/pg-core").PgTableWithCol
             data: number;
             driverParam: string | number;
             notNull: true;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        commissionType: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_type";
+            tableName: "revenue_config";
+            dataType: "string";
+            columnType: "PgVarchar";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: [string, ...string[]];
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {
+            length: 20;
+        }>;
+        commissionFixed: import("drizzle-orm/pg-core").PgColumn<{
+            name: "commission_fixed";
+            tableName: "revenue_config";
+            dataType: "number";
+            columnType: "PgDoublePrecision";
+            data: number;
+            driverParam: string | number;
+            notNull: false;
             hasDefault: false;
             isPrimaryKey: false;
             isAutoincrement: false;

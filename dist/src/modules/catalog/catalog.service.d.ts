@@ -1,4 +1,5 @@
 import type { Db } from '../../config/database.module';
+import { vendors } from '../../../drizzle/schema';
 import { GrocerySizesService, type AdminGrocerySize } from './grocery-sizes.service';
 import { mealTimingsView } from './meal-slots';
 import type { UpdateBusinessHoursDto } from './dto/business-hours.dto';
@@ -30,9 +31,16 @@ export declare class CatalogService {
     private readonly revenueConfig?;
     private readonly grocerySizes?;
     constructor(db: Db, notifications: NotificationService, vendorDiscounts: VendorDiscountsService, uploads?: UploadsService | undefined, revenueConfig?: RevenueConfigService | undefined, grocerySizes?: GrocerySizesService | undefined);
+    private resolveVendorCommission;
     private resolveVendorCommissionPct;
+    private computeDishAvgPrepTimeMap;
     getVendorByUserId(userId: string): Promise<{
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         isOpenNow: boolean;
         locationIsDefault: boolean;
         email: string | null;
@@ -71,6 +79,11 @@ export declare class CatalogService {
     } | null>;
     requireVendor(userId: string): Promise<{
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         isOpenNow: boolean;
         locationIsDefault: boolean;
         email: string | null;
@@ -110,10 +123,41 @@ export declare class CatalogService {
     upsertVendorProfile(userId: string, dto: UpsertVendorProfileDto): Promise<{
         id: string;
         createdAt: Date;
-        userId: string;
         type: "grocery" | "restaurant" | "both";
+        userId: string;
+        kycStatus: "pending" | "verified" | "rejected";
+        aadhaarNumber: string | null;
+        bankAccount: string | null;
+        bankIfsc: string | null;
+        upiId: string | null;
         businessName: string;
         ownerName: string;
+        shopAddress: string | null;
+        gstNumber: string | null;
+        pickupLat: number;
+        pickupLng: number;
+        radiusKm: number;
+        isOpen: boolean;
+        showInApp: boolean;
+        displayOrder: number;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
+        scheduleState: boolean | null;
+        imageUrl: string | null;
+        businessType: string;
+        avgPrepTimeMinutes: number | null;
+    }>;
+    updateBusinessHours(userId: string, dto: UpdateBusinessHoursDto): Promise<{
+        isOpenNow: boolean;
+        id: string;
+        userId: string;
+        businessName: string;
+        ownerName: string;
+        type: "grocery" | "restaurant" | "both";
         shopAddress: string | null;
         gstNumber: string | null;
         aadhaarNumber: string | null;
@@ -136,8 +180,45 @@ export declare class CatalogService {
         scheduleState: boolean | null;
         imageUrl: string | null;
         businessType: string;
+        avgPrepTimeMinutes: number | null;
+        createdAt: Date;
     }>;
-    updateBusinessHours(userId: string, dto: UpdateBusinessHoursDto): Promise<{
+    updateBusinessHoursForVendorId(vendorId: string, dto: UpdateBusinessHoursDto): Promise<{
+        isOpenNow: boolean;
+        id: string;
+        userId: string;
+        businessName: string;
+        ownerName: string;
+        type: "grocery" | "restaurant" | "both";
+        shopAddress: string | null;
+        gstNumber: string | null;
+        aadhaarNumber: string | null;
+        bankAccount: string | null;
+        bankIfsc: string | null;
+        upiId: string | null;
+        kycStatus: "pending" | "verified" | "rejected";
+        pickupLat: number;
+        pickupLng: number;
+        radiusKm: number;
+        isOpen: boolean;
+        showInApp: boolean;
+        displayOrder: number;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
+        scheduleState: boolean | null;
+        imageUrl: string | null;
+        businessType: string;
+        avgPrepTimeMinutes: number | null;
+        createdAt: Date;
+    }>;
+    updateVendorAvgPrepTime(userId: string, avgPrepTimeMinutes: number | null): Promise<{
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         isOpenNow: boolean;
         id: string;
         userId: string;
@@ -197,6 +278,7 @@ export declare class CatalogService {
         scheduleState: boolean | null;
         imageUrl: string | null;
         businessType: string;
+        avgPrepTimeMinutes: number | null;
         createdAt: Date;
     }>;
     deleteVendorAccount(userId: string): Promise<{
@@ -1313,7 +1395,9 @@ export declare class CatalogService {
     }[]>;
     listVendorProducts(vendorId: string): Promise<{
         sizes: AdminGrocerySize[];
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1338,11 +1422,11 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
@@ -1357,7 +1441,9 @@ export declare class CatalogService {
     private normalizeRestockEta;
     private assertRestockEtaNotPast;
     upsertVendorProduct(vendor: VendorRef, dto: UpsertVendorProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1382,18 +1468,20 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
         lastRestockedAt: Date | null;
     }>;
     createVendorProduct(vendor: VendorRef, dto: CreateGroceryProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1418,11 +1506,11 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
@@ -1432,7 +1520,9 @@ export declare class CatalogService {
     private saveVendorSizes;
     private requireOwnVendorProduct;
     updateVendorProduct(vendor: VendorRef, id: string, dto: UpdateVendorProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1457,18 +1547,20 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
         lastRestockedAt: Date | null;
     }>;
     restockVendorProduct(vendorId: string, id: string, qty: number): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1493,11 +1585,11 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
@@ -1507,7 +1599,9 @@ export declare class CatalogService {
         success: boolean;
     }>;
     createVendorCustomProduct(vendor: VendorRef, dto: CreateVendorCustomProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1532,11 +1626,11 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
@@ -1544,7 +1638,9 @@ export declare class CatalogService {
     }>;
     private requireListingOfProduct;
     updateVendorCustomProduct(vendor: VendorRef, productId: string, dto: UpdateVendorCustomProductDto): Promise<{
-        commissionPct: any;
+        commissionPct: number | undefined;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
         product: {
             categoryId: string;
             id: string;
@@ -1569,11 +1665,11 @@ export declare class CatalogService {
         id: string;
         updatedAt: Date;
         vendorId: string;
-        price: number;
-        isAvailable: boolean;
         wholesalePrice: number | null;
         productId: string;
+        price: number;
         stockQty: number;
+        isAvailable: boolean;
         offerTag: string | null;
         lowStockThreshold: number | null;
         restockEta: string | null;
@@ -1647,6 +1743,13 @@ export declare class CatalogService {
         isOpen: boolean;
         hasVeg: boolean;
         hasNonVeg: boolean;
+        avgPrepTimeMinutes: number | null;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
         type: "grocery" | "restaurant" | "both";
         displayOrder: number;
         distanceKm: number;
@@ -1663,6 +1766,13 @@ export declare class CatalogService {
         ratingAvg: number;
         ratingCount: number;
         isOpen: boolean;
+        avgPrepTimeMinutes: number | null;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
         menuCategories: {
             id: string;
             name: string;
@@ -1708,6 +1818,9 @@ export declare class CatalogService {
                 imageUrl: string | null;
                 isVeg: boolean;
                 commissionPct: number | null;
+                commissionType: string;
+                commissionFixed: number | null;
+                prepTimeMinutes: number | null;
             }[];
             id: string;
             restaurantId: string;
@@ -1726,6 +1839,13 @@ export declare class CatalogService {
         ratingAvg: number;
         ratingCount: number;
         isOpen: boolean;
+        avgPrepTimeMinutes: number | null;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
         id: string;
         vendorId: string;
         name: string;
@@ -1793,6 +1913,7 @@ export declare class CatalogService {
             }[] | null;
         }, "mealTimings"> & {
             mealTimings: ReturnType<typeof mealTimingsView>;
+            businessHours: (typeof vendors.$inferSelect)["businessHours"];
             distanceKm: number;
         })[];
         dishes: any[];
@@ -1860,6 +1981,9 @@ export declare class CatalogService {
     deleteMenuCategory(vendorId: string, id: string): Promise<void>;
     listMenuItems(vendorId: string, menuCategoryId?: string): Promise<{
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
+        prepTimeMinutes: number | null;
         addons: {
             id: string;
             menuItemId: string;
@@ -1902,12 +2026,15 @@ export declare class CatalogService {
         id: string;
         name: string;
         description: string | null;
-        commissionPct: number | null;
         imageUrl: string | null;
-        menuCategoryId: string;
+        commissionPct: number | null;
+        commissionType: string;
+        commissionFixed: number | null;
         price: number;
-        isVeg: boolean;
         isAvailable: boolean;
+        menuCategoryId: string;
+        isVeg: boolean;
+        prepTimeMinutes: number | null;
         mealSlots: string[] | null;
     }>;
     private requireOwnMenuItem;
@@ -1935,6 +2062,9 @@ export declare class CatalogService {
         isVeg: boolean;
         isAvailable: boolean;
         commissionPct: number | null;
+        commissionType: string;
+        commissionFixed: number | null;
+        prepTimeMinutes: number | null;
         mealSlots: string[] | null;
     }>;
     deleteMenuItem(vendorId: string, id: string): Promise<void>;
@@ -2183,7 +2313,7 @@ export declare class CatalogService {
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-    }, "single", Record<"product_suggestions", "not-null">, false, "orderBy" | "where", {
+    }, "single", Record<"product_suggestions", "not-null">, false, "where" | "orderBy", {
         id: string;
         vendorId: string;
         name: string;
@@ -2425,7 +2555,7 @@ export declare class CatalogService {
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-    }>, "orderBy" | "where">;
+    }>, "where" | "orderBy">;
     listProductSuggestions(status?: 'pending' | 'approved' | 'rejected'): Promise<{
         vendorName: string;
         categoryName: string;
@@ -2699,7 +2829,7 @@ export declare class CatalogService {
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-    }, "single", Record<"category_suggestions", "not-null">, false, "orderBy" | "where", {
+    }, "single", Record<"category_suggestions", "not-null">, false, "where" | "orderBy", {
         id: string;
         vendorId: string;
         name: string;
@@ -2903,7 +3033,7 @@ export declare class CatalogService {
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-    }>, "orderBy" | "where">;
+    }>, "where" | "orderBy">;
     listCategorySuggestions(status?: 'pending' | 'approved' | 'rejected'): Promise<{
         vendorName: string;
         id: string;
@@ -2990,6 +3120,11 @@ export declare class CatalogService {
         pickupLng: number;
         locationIsDefault: boolean;
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         cashbackPct: number;
         discountPct: number;
         imageUrl: string | null;
@@ -3028,6 +3163,11 @@ export declare class CatalogService {
             pickupLng: number;
             locationIsDefault: boolean;
             commissionPct: number;
+            commissionType: "fixed" | "percentage";
+            commissionFixed: number | null;
+            avgPrepTimeMinutes: number | null;
+            customAvgPrepTimeMinutes: number | null;
+            dishAvgPrepTimeMinutes: number | null;
             cashbackPct: number;
             discountPct: number;
             imageUrl: string | null;
@@ -3074,6 +3214,11 @@ export declare class CatalogService {
         pickupLng: number;
         locationIsDefault: boolean;
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         cashbackPct: number;
         discountPct: number;
         imageUrl: string | null;
@@ -3133,6 +3278,11 @@ export declare class CatalogService {
         addons?: any[];
         commissionPct?: number;
         customCommissionPct?: number | null;
+        commissionType?: "percentage" | "fixed";
+        commissionFixed?: number | null;
+        customCommissionType?: "percentage" | "fixed" | null;
+        customCommissionFixed?: number | null;
+        prepTimeMinutes?: number | null;
         wholesalePrice?: number | null;
         variantGroupId?: string | null;
         variantLabel?: string | null;
@@ -3148,10 +3298,15 @@ export declare class CatalogService {
         available: boolean;
         imageUrl: string | null;
         isVeg: boolean;
+        prepTimeMinutes: number | null;
         categoryId: string;
         isCustomisable: boolean;
         commissionPct: number;
         customCommissionPct: number | null;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        customCommissionType: string | null;
+        customCommissionFixed: number | null;
         productId?: undefined;
         stockQty?: undefined;
     } | {
@@ -3168,7 +3323,12 @@ export declare class CatalogService {
         stockQty: number;
         commissionPct: number;
         customCommissionPct: number | null;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        customCommissionType: string | null;
+        customCommissionFixed: number | null;
         isVeg?: undefined;
+        prepTimeMinutes?: undefined;
         isCustomisable?: undefined;
     }>;
     private saveGrocerySizes;
@@ -3248,6 +3408,11 @@ export declare class CatalogService {
         pickupLng: number;
         locationIsDefault: boolean;
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         cashbackPct: number;
         discountPct: number;
         imageUrl: string | null;
@@ -3286,6 +3451,11 @@ export declare class CatalogService {
             pickupLng: number;
             locationIsDefault: boolean;
             commissionPct: number;
+            commissionType: "fixed" | "percentage";
+            commissionFixed: number | null;
+            avgPrepTimeMinutes: number | null;
+            customAvgPrepTimeMinutes: number | null;
+            dishAvgPrepTimeMinutes: number | null;
             cashbackPct: number;
             discountPct: number;
             imageUrl: string | null;
@@ -3332,6 +3502,11 @@ export declare class CatalogService {
         pickupLng: number;
         locationIsDefault: boolean;
         commissionPct: number;
+        commissionType: "fixed" | "percentage";
+        commissionFixed: number | null;
+        avgPrepTimeMinutes: number | null;
+        customAvgPrepTimeMinutes: number | null;
+        dishAvgPrepTimeMinutes: number | null;
         cashbackPct: number;
         discountPct: number;
         imageUrl: string | null;

@@ -949,7 +949,10 @@ let DeliveryService = class DeliveryService {
             updateFields.kycStatus = dto.kycStatus;
         if (dto.isAvailable !== undefined)
             updateFields.isOnline = dto.isAvailable;
-        const [updated] = await this.db.update(schema_1.deliveryPartners).set(updateFields).where((0, drizzle_orm_1.eq)(schema_1.deliveryPartners.id, id)).returning();
+        let updated = p;
+        if (Object.keys(updateFields).length > 0) {
+            [updated] = await this.db.update(schema_1.deliveryPartners).set(updateFields).where((0, drizzle_orm_1.eq)(schema_1.deliveryPartners.id, id)).returning();
+        }
         if (dto.phone || dto.email || dto.status) {
             await this.db
                 .update(schema_1.users)

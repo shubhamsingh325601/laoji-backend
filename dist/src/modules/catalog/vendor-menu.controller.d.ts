@@ -67,6 +67,9 @@ export declare class VendorMenuController {
     deleteMenuCategory(user: JwtAccessPayload, id: string): Promise<void>;
     listMenuItems(user: JwtAccessPayload, categoryId?: string): Promise<{
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
+        prepTimeMinutes: number | null;
         addons: {
             id: string;
             menuItemId: string;
@@ -108,13 +111,16 @@ export declare class VendorMenuController {
         }[];
         id: string;
         name: string;
-        imageUrl: string | null;
         description: string | null;
+        imageUrl: string | null;
+        commissionPct: number | null;
+        commissionType: string;
+        commissionFixed: number | null;
         price: number;
         isAvailable: boolean;
-        commissionPct: number | null;
         menuCategoryId: string;
         isVeg: boolean;
+        prepTimeMinutes: number | null;
         mealSlots: string[] | null;
     }>;
     updateMenuItem(user: JwtAccessPayload, id: string, dto: UpdateMenuItemDto): Promise<{
@@ -141,6 +147,9 @@ export declare class VendorMenuController {
         isVeg: boolean;
         isAvailable: boolean;
         commissionPct: number | null;
+        commissionType: string;
+        commissionFixed: number | null;
+        prepTimeMinutes: number | null;
         mealSlots: string[] | null;
     }>;
     deleteMenuItem(user: JwtAccessPayload, id: string): Promise<void>;

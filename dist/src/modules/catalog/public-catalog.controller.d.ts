@@ -104,6 +104,13 @@ export declare class PublicCatalogController {
         isOpen: boolean;
         hasVeg: boolean;
         hasNonVeg: boolean;
+        avgPrepTimeMinutes: number | null;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
         type: "grocery" | "restaurant" | "both";
         displayOrder: number;
         distanceKm: number;
@@ -117,6 +124,13 @@ export declare class PublicCatalogController {
         ratingAvg: number;
         ratingCount: number;
         isOpen: boolean;
+        avgPrepTimeMinutes: number | null;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
         menuCategories: {
             id: string;
             name: string;
@@ -162,6 +176,9 @@ export declare class PublicCatalogController {
                 imageUrl: string | null;
                 isVeg: boolean;
                 commissionPct: number | null;
+                commissionType: string;
+                commissionFixed: number | null;
+                prepTimeMinutes: number | null;
             }[];
             id: string;
             restaurantId: string;
@@ -180,6 +197,13 @@ export declare class PublicCatalogController {
         ratingAvg: number;
         ratingCount: number;
         isOpen: boolean;
+        avgPrepTimeMinutes: number | null;
+        businessHours: {
+            day: number;
+            isOpen: boolean;
+            openTime: string;
+            closeTime: string;
+        }[] | null;
         id: string;
         vendorId: string;
         name: string;
@@ -254,6 +278,12 @@ export declare class PublicCatalogController {
             }[] | null;
         }, "mealTimings"> & {
             mealTimings: ReturnType<typeof import("./meal-slots").mealTimingsView>;
+            businessHours: {
+                day: number;
+                isOpen: boolean;
+                openTime: string;
+                closeTime: string;
+            }[] | null;
             distanceKm: number;
         })[];
         dishes: any[];

@@ -21,7 +21,10 @@ export declare class CreateAdminVendorItemDto {
     isVeg?: boolean;
     categoryId?: string;
     stockQty?: number;
-    commissionPct?: number;
+    commissionPct?: number | null;
+    commissionType?: 'percentage' | 'fixed';
+    commissionFixed?: number | null;
+    prepTimeMinutes?: number | null;
     productId?: string;
     isCustomisable?: boolean;
     variants?: MenuItemVariantInput[];
@@ -39,7 +42,10 @@ export declare class UpdateAdminVendorItemDto {
     isVeg?: boolean;
     categoryId?: string;
     stockQty?: number;
-    commissionPct?: number;
+    commissionPct?: number | null;
+    commissionType?: 'percentage' | 'fixed';
+    commissionFixed?: number | null;
+    prepTimeMinutes?: number | null;
     isCustomisable?: boolean;
     variants?: MenuItemVariantInput[];
     addons?: MenuItemAddonInput[];

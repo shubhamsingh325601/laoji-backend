@@ -32,7 +32,7 @@ export declare class AdminDeliveryController {
         kycDocuments: {
             id: string;
             userId: string;
-            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+            role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
             docType: string;
             secureUrl: string;
             publicId: string;
@@ -52,17 +52,17 @@ export declare class AdminDeliveryController {
         email: string | null;
         id: string;
         createdAt: Date;
-        updatedAt: Date;
         userId: string;
-        aadhaarNumber: string | null;
-        bankAccount: string | null;
-        bankIfsc: string | null;
-        upiId: string | null;
+        updatedAt: Date;
         kycStatus: "pending" | "verified" | "rejected";
         vehicleType: string;
         vehicleNumber: string | null;
         vehicleModel: string | null;
+        aadhaarNumber: string | null;
         drivingLicense: string | null;
+        bankAccount: string | null;
+        bankIfsc: string | null;
+        upiId: string | null;
         isOnline: boolean;
         currentLat: number | null;
         currentLng: number | null;

@@ -23,6 +23,8 @@ export interface CustomerFreeDeliveryStatus {
 export declare function validateNewCustomerDelivery(input: unknown): NewCustomerDeliverySettings;
 export declare class NewCustomerDeliveryService {
     private readonly db;
+    private readonly logger;
+    private warnedMissingFreeThresholdTable;
     constructor(db: Db);
     get(): Promise<NewCustomerDeliverySettings>;
     save(input: unknown): Promise<NewCustomerDeliverySettings>;

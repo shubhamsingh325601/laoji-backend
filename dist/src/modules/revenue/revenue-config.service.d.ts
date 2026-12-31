@@ -1,7 +1,10 @@
 import type { Db } from '../../config/database.module';
 import type { CreateRevenueConfigDto } from './dto/create-revenue-config.dto';
+export type CommissionType = 'percentage' | 'fixed';
 export interface ResolvedRevenueConfig {
     commissionPct: number;
+    commissionType: CommissionType;
+    commissionFixed: number | null;
     deliveryFeeFlat: number;
     freeDeliveryThreshold: number;
     deliveryFeeTier1: number;
@@ -17,6 +20,8 @@ export declare class RevenueConfigService {
         id: string;
         createdAt: Date;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         scope: "vendor" | "global" | "category";
         scopeRefId: string | null;
         deliveryFeeFlat: number;
@@ -36,6 +41,8 @@ export declare class RevenueConfigService {
         scope: "vendor" | "global" | "category";
         scopeRefId: string | null;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         deliveryFeeFlat: number;
         freeDeliveryThreshold: number | null;
         deliveryFeeTier1: number | null;

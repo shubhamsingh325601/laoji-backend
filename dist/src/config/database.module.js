@@ -263,6 +263,18 @@ exports.DatabaseModule = DatabaseModule = __decorate([
                         `ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "variant_group_id" uuid`,
                         `ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "variant_label" varchar(50)`,
                         `CREATE INDEX IF NOT EXISTS "products_variant_group_idx" ON "products" ("variant_group_id")`,
+                        `ALTER TABLE "vendors" ADD COLUMN IF NOT EXISTS "avg_prep_time_minutes" integer`,
+                        `ALTER TABLE "menu_items" ADD COLUMN IF NOT EXISTS "prep_time_minutes" integer`,
+                        `ALTER TABLE "menu_items" ADD COLUMN IF NOT EXISTS "commission_type" varchar(20) DEFAULT 'percentage' NOT NULL`,
+                        `ALTER TABLE "menu_items" ADD COLUMN IF NOT EXISTS "commission_fixed" double precision`,
+                        `ALTER TABLE "vendor_products" ADD COLUMN IF NOT EXISTS "commission_type" varchar(20) DEFAULT 'percentage' NOT NULL`,
+                        `ALTER TABLE "vendor_products" ADD COLUMN IF NOT EXISTS "commission_fixed" double precision`,
+                        `ALTER TABLE "revenue_config" ADD COLUMN IF NOT EXISTS "commission_type" varchar(20) DEFAULT 'percentage' NOT NULL`,
+                        `ALTER TABLE "revenue_config" ADD COLUMN IF NOT EXISTS "commission_fixed" double precision`,
+                        `ALTER TABLE "grocery_orders" ADD COLUMN IF NOT EXISTS "commission_type" varchar(20) DEFAULT 'percentage' NOT NULL`,
+                        `ALTER TABLE "grocery_orders" ADD COLUMN IF NOT EXISTS "commission_fixed" double precision`,
+                        `ALTER TABLE "food_orders" ADD COLUMN IF NOT EXISTS "commission_type" varchar(20) DEFAULT 'percentage' NOT NULL`,
+                        `ALTER TABLE "food_orders" ADD COLUMN IF NOT EXISTS "commission_fixed" double precision`,
                     ];
                     for (const stmt of statements) {
                         await runQuery(stmt);

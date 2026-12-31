@@ -9,13 +9,16 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CreateRevenueConfigDto = exports.REVENUE_CONFIG_SCOPES = void 0;
+exports.CreateRevenueConfigDto = exports.COMMISSION_TYPES = exports.REVENUE_CONFIG_SCOPES = void 0;
 const class_validator_1 = require("class-validator");
 exports.REVENUE_CONFIG_SCOPES = ['global', 'category', 'vendor'];
+exports.COMMISSION_TYPES = ['percentage', 'fixed'];
 class CreateRevenueConfigDto {
     scope;
     scopeRefId;
     commissionPct;
+    commissionType;
+    commissionFixed;
     deliveryFeeFlat;
     freeDeliveryThreshold;
     deliveryFeeTier1;
@@ -42,6 +45,18 @@ __decorate([
     (0, class_validator_1.Max)(1),
     __metadata("design:type", Number)
 ], CreateRevenueConfigDto.prototype, "commissionPct", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(exports.COMMISSION_TYPES),
+    __metadata("design:type", Object)
+], CreateRevenueConfigDto.prototype, "commissionType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionFixed !== null && o.commissionFixed !== undefined),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Object)
+], CreateRevenueConfigDto.prototype, "commissionFixed", void 0);
 __decorate([
     (0, class_validator_1.IsNumber)(),
     (0, class_validator_1.Min)(0),

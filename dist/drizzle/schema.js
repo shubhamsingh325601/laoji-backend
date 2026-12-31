@@ -114,6 +114,7 @@ exports.vendors = (0, pg_core_1.pgTable)('vendors', {
     scheduleState: (0, pg_core_1.boolean)('schedule_state'),
     imageUrl: (0, pg_core_1.text)('image_url'),
     businessType: (0, pg_core_1.varchar)('business_type', { length: 50 }).notNull().default('grocery'),
+    avgPrepTimeMinutes: (0, pg_core_1.integer)('avg_prep_time_minutes'),
     createdAt: (0, pg_core_1.timestamp)('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 exports.deliveryPartners = (0, pg_core_1.pgTable)('delivery_partners', {
@@ -186,6 +187,8 @@ exports.vendorProducts = (0, pg_core_1.pgTable)('vendor_products', {
     stockQty: (0, pg_core_1.integer)('stock_qty').notNull().default(0),
     isAvailable: (0, pg_core_1.boolean)('is_available').notNull().default(true),
     commissionPct: (0, pg_core_1.doublePrecision)('commission_pct'),
+    commissionType: (0, pg_core_1.varchar)('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: (0, pg_core_1.doublePrecision)('commission_fixed'),
     offerTag: (0, pg_core_1.varchar)('offer_tag', { length: 100 }),
     lowStockThreshold: (0, pg_core_1.integer)('low_stock_threshold'),
     restockEta: (0, pg_core_1.date)('restock_eta', { mode: 'string' }),
@@ -225,6 +228,9 @@ exports.menuItems = (0, pg_core_1.pgTable)('menu_items', {
     isVeg: (0, pg_core_1.boolean)('is_veg').notNull().default(true),
     isAvailable: (0, pg_core_1.boolean)('is_available').notNull().default(true),
     commissionPct: (0, pg_core_1.doublePrecision)('commission_pct'),
+    commissionType: (0, pg_core_1.varchar)('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: (0, pg_core_1.doublePrecision)('commission_fixed'),
+    prepTimeMinutes: (0, pg_core_1.integer)('prep_time_minutes'),
     mealSlots: (0, pg_core_1.jsonb)('meal_slots').$type(),
 });
 exports.menuItemAddons = (0, pg_core_1.pgTable)('menu_item_addons', {
@@ -284,6 +290,8 @@ exports.groceryOrders = (0, pg_core_1.pgTable)('grocery_orders', {
     walletAmount: (0, pg_core_1.doublePrecision)('wallet_amount').notNull().default(0),
     platformCommission: (0, pg_core_1.doublePrecision)('platform_commission').notNull().default(0),
     commissionPct: (0, pg_core_1.doublePrecision)('commission_pct').notNull().default(0),
+    commissionType: (0, pg_core_1.varchar)('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: (0, pg_core_1.doublePrecision)('commission_fixed'),
     couponCode: (0, pg_core_1.varchar)('coupon_code', { length: 50 }),
     discount: (0, pg_core_1.doublePrecision)('discount').notNull().default(0),
     total: (0, pg_core_1.doublePrecision)('total').notNull(),
@@ -337,6 +345,8 @@ exports.foodOrders = (0, pg_core_1.pgTable)('food_orders', {
     walletAmount: (0, pg_core_1.doublePrecision)('wallet_amount').notNull().default(0),
     platformCommission: (0, pg_core_1.doublePrecision)('platform_commission').notNull().default(0),
     commissionPct: (0, pg_core_1.doublePrecision)('commission_pct').notNull().default(0),
+    commissionType: (0, pg_core_1.varchar)('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: (0, pg_core_1.doublePrecision)('commission_fixed'),
     couponCode: (0, pg_core_1.varchar)('coupon_code', { length: 50 }),
     discount: (0, pg_core_1.doublePrecision)('discount').notNull().default(0),
     total: (0, pg_core_1.doublePrecision)('total').notNull(),
@@ -455,6 +465,8 @@ exports.revenueConfig = (0, pg_core_1.pgTable)('revenue_config', {
     scope: (0, exports.revenueConfigScopeEnum)('scope').notNull(),
     scopeRefId: (0, pg_core_1.uuid)('scope_ref_id'),
     commissionPct: (0, pg_core_1.doublePrecision)('commission_pct').notNull(),
+    commissionType: (0, pg_core_1.varchar)('commission_type', { length: 20 }).notNull().default('percentage'),
+    commissionFixed: (0, pg_core_1.doublePrecision)('commission_fixed'),
     deliveryFeeFlat: (0, pg_core_1.doublePrecision)('delivery_fee_flat').notNull(),
     freeDeliveryThreshold: (0, pg_core_1.doublePrecision)('free_delivery_threshold').default(99),
     deliveryFeeTier1: (0, pg_core_1.doublePrecision)('delivery_fee_tier1').default(10),

@@ -62,7 +62,7 @@ export declare class CouponService implements OnModuleInit {
         vendorOwnerName: string | null;
         beneficiaryName: string | null;
         beneficiaryPhone: string | null;
-        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager" | null;
+        beneficiaryRole: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin" | null;
     }[]>;
     listActive(vendorId?: string, customerId?: string): Promise<{
         id: string;
@@ -84,13 +84,13 @@ export declare class CouponService implements OnModuleInit {
     create(dto: CreateCouponDto): Promise<{
         id: string;
         createdAt: Date;
-        expiresAt: Date | null;
-        showInApp: boolean;
         description: string | null;
-        vendorId: string | null;
-        customerId: string | null;
-        minOrderValue: number;
+        expiresAt: Date | null;
         isActive: boolean;
+        showInApp: boolean;
+        customerId: string | null;
+        vendorId: string | null;
+        minOrderValue: number;
         code: string;
         discountType: string;
         discountValue: number;

@@ -11,6 +11,9 @@ export declare class CreateAdminVendorDto {
     pickupLng?: number;
     deliveryRadiusKm?: number;
     commissionPct?: number;
+    commissionType?: 'percentage' | 'fixed';
+    commissionFixed?: number | null;
+    avgPrepTimeMinutes?: number | null;
     kycStatus?: 'unverified' | 'pending' | 'verified' | 'rejected';
     gstNumber?: string;
     aadhaarNumber?: string;
@@ -34,6 +37,9 @@ export declare class UpdateAdminVendorDto {
     pickupLng?: number;
     deliveryRadiusKm?: number;
     commissionPct?: number;
+    commissionType?: 'percentage' | 'fixed';
+    commissionFixed?: number | null;
+    avgPrepTimeMinutes?: number | null;
     cashbackPct?: number;
     discountPct?: number;
     minOrderValue?: number;

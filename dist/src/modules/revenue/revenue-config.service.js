@@ -19,6 +19,8 @@ const database_module_1 = require("../../config/database.module");
 const schema_1 = require("../../../drizzle/schema");
 const DEFAULT_CONFIG = {
     commissionPct: 0.1,
+    commissionType: 'percentage',
+    commissionFixed: null,
     deliveryFeeFlat: 15,
     freeDeliveryThreshold: 99,
     deliveryFeeTier1: 10,
@@ -39,6 +41,8 @@ let RevenueConfigService = class RevenueConfigService {
             scope: dto.scope,
             scopeRefId: dto.scope === 'global' ? null : dto.scopeRefId,
             commissionPct: dto.commissionPct,
+            commissionType: dto.commissionType ?? 'percentage',
+            commissionFixed: (dto.commissionType ?? 'percentage') === 'fixed' ? (dto.commissionFixed ?? 0) : null,
             deliveryFeeFlat: dto.deliveryFeeFlat,
             freeDeliveryThreshold: dto.freeDeliveryThreshold ?? 99,
             deliveryFeeTier1: dto.deliveryFeeTier1 ?? 10,
@@ -79,8 +83,11 @@ let RevenueConfigService = class RevenueConfigService {
         return DEFAULT_CONFIG;
     }
     toResolved(row) {
+        const commissionType = row.commissionType === 'fixed' ? 'fixed' : 'percentage';
         return {
             commissionPct: row.commissionPct,
+            commissionType,
+            commissionFixed: commissionType === 'fixed' ? (row.commissionFixed ?? 0) : null,
             deliveryFeeFlat: row.deliveryFeeFlat,
             freeDeliveryThreshold: row.freeDeliveryThreshold ?? 99,
             deliveryFeeTier1: row.deliveryFeeTier1 ?? 10,

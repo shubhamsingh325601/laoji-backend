@@ -5,11 +5,13 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { NotificationService } from '../notification/notification.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { vendorRegisteredAdminPush } from '../notification/templates/push/vendor-onboarding';
+import { passwordResetOtpEmail } from '../notification/templates/email/password-reset-otp';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { and, desc, eq, gt, ilike, inArray, isNotNull, isNull, or } from 'drizzle-orm';
@@ -54,11 +56,11 @@ export class AuthService {
   ) {}
 
   async requestOtp(phone: string, role: OtpRole): Promise<{ devOtp?: string }> {
-    // Test mode: a fixed 123456 OTP is issued whenever not running in
+    // Test mode: a fixed 123456 OTP is issued for login OTP whenever not running in
     // production, or when OTP_TEST_MODE=true is explicitly set on the
     // deployed service. Keeps logins reproducible across the mobile apps
     // (see CLAUDE.md OTP-delivery note); production without the flag stays
-    // random, like real SMS OTPs will be.
+    // random, like real SMS OTPs will be. Forgot-password always sends a random email OTP.
     const testMode =
       this.config.get<string>('NODE_ENV') !== 'production' ||
       this.config.get<boolean>('OTP_TEST_MODE') === true;
@@ -744,11 +746,26 @@ export class AuthService {
     return { tokens, userId, role: 'vendor', vendor: vendorRecord };
   }
 
+  private maskEmail(email: string): string {
+    const [local, domain] = email.split('@');
+    if (!domain) return '***';
+    if (local.length <= 2) return `${local[0] ?? '*'}***@${domain}`;
+    return `${local[0]}${'*'.repeat(Math.min(local.length - 2, 4))}${local[local.length - 1]}@${domain}`;
+  }
+
+  private forgotPasswordOtpKey(user: { id: string; phone: string | null }): string {
+    return (user.phone?.trim() || user.id).slice(0, 20);
+  }
+
   async requestForgotPassword(
     phoneOrEmail: string,
     role: OtpRole = 'vendor',
-  ): Promise<{ message: string; devOtp?: string }> {
+  ): Promise<{ message: string; maskedEmail?: string; devOtp?: string }> {
     const trimmedInput = phoneOrEmail.trim().toLowerCase();
+    if (!trimmedInput) {
+      throw new BadRequestException('Please enter your registered email address');
+    }
+    const isEmail = trimmedInput.includes('@');
     const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
 
     if (role === 'area_manager') {
@@ -802,29 +819,66 @@ export class AuthService {
     const [user] = await this.db
       .select()
       .from(users)
-      .where(and(eq(users.phone, cleanPhone), eq(users.role, role)))
+      .where(
+        and(
+          isEmail
+            ? ilike(users.email, trimmedInput)
+            : eq(users.phone, cleanPhone),
+          eq(users.role, role),
+        ),
+      )
       .limit(1);
 
     if (!user) {
-      throw new NotFoundException('No account found with this phone number');
+      throw new NotFoundException(
+        isEmail
+          ? 'No account found with this email address'
+          : 'No account found with this phone number',
+      );
     }
 
-    const testMode =
-      this.config.get<string>('NODE_ENV') !== 'production' ||
-      this.config.get<boolean>('OTP_TEST_MODE') === true;
-    const code = testMode ? '123456' : String(randomInt(0, 1_000_000)).padStart(6, '0');
+    if (!user.email?.trim()) {
+      throw new BadRequestException(
+        'No email address is registered for this account. Please add your email in your profile or contact support.',
+      );
+    }
+
+    if (!this.notifications) {
+      throw new ServiceUnavailableException('Email service is temporarily unavailable. Please try again later.');
+    }
+
+    // Always issue a cryptographically random 6-digit OTP for forgot-password emails
+    // (never static 123456 and never returned in the API response).
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const codeHash = await bcrypt.hash(code, 10);
 
     await this.db.insert(otpCodes).values({
-      phone: cleanPhone,
+      phone: this.forgotPasswordOtpKey(user),
       purpose: `reset_password:${role}`,
       codeHash,
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
 
+    const emailResult = await this.notifications.sendDirectEmail(
+      user.email.trim(),
+      passwordResetOtpEmail({
+        code,
+        name: user.name,
+        role,
+        expiresInMinutes: OTP_TTL_MS / 60_000,
+      }),
+    );
+
+    if (!emailResult.ok) {
+      throw new ServiceUnavailableException(
+        'Could not send verification code email right now. Please try again later.',
+      );
+    }
+
+    const maskedEmail = this.maskEmail(user.email.trim());
     return {
-      message: 'Password reset code has been sent to your mobile number',
-      ...(testMode ? { devOtp: code } : {}),
+      message: `Password reset verification code sent to ${maskedEmail}`,
+      maskedEmail,
     };
   }
 
@@ -833,8 +887,9 @@ export class AuthService {
     code: string,
     newPassword: string,
     role: OtpRole = 'vendor',
-  ): Promise<{ tokens: TokenPair; userId: string; role: UserRole; message: string }> {
+  ): Promise<{ tokens: TokenPair; userId: string; role: UserRole; user?: any; message: string }> {
     const trimmedInput = phoneOrEmail.trim().toLowerCase();
+    const isEmail = trimmedInput.includes('@');
     const cleanPhone = trimmedInput.replace(/^(\+91|0)/, '');
 
     if (role === 'area_manager') {
@@ -925,12 +980,29 @@ export class AuthService {
       return { tokens, userId: managerUser.id, role: 'area_manager', message: 'Password reset successfully' };
     }
 
+    const [user] = await this.db
+      .select()
+      .from(users)
+      .where(
+        and(
+          isEmail
+            ? ilike(users.email, trimmedInput)
+            : eq(users.phone, cleanPhone),
+          eq(users.role, role),
+        ),
+      )
+      .limit(1);
+
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
     const [otp] = await this.db
       .select()
       .from(otpCodes)
       .where(
         and(
-          eq(otpCodes.phone, cleanPhone),
+          eq(otpCodes.phone, this.forgotPasswordOtpKey(user)),
           eq(otpCodes.purpose, `reset_password:${role}`),
           isNull(otpCodes.consumedAt),
           gt(otpCodes.expiresAt, new Date()),
@@ -957,21 +1029,12 @@ export class AuthService {
 
     await this.db.update(otpCodes).set({ consumedAt: new Date() }).where(eq(otpCodes.id, otp.id));
 
-    const [user] = await this.db
-      .select()
-      .from(users)
-      .where(and(eq(users.phone, cleanPhone), eq(users.role, role)))
-      .limit(1);
-
-    if (!user) {
-      throw new NotFoundException('User account not found');
-    }
-
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.db.update(users).set({ passwordHash }).where(eq(users.id, user.id));
 
     const tokens = await this.issueTokens(user.id, user.role);
-    return { tokens, userId: user.id, role: user.role, message: 'Password reset successfully' };
+    const { passwordHash: _hash, ...safeUser } = user;
+    return { tokens, userId: user.id, role: user.role, user: safeUser, message: 'Password reset successfully' };
   }
 
   async refresh(refreshToken: string): Promise<TokenPair> {

@@ -19,6 +19,8 @@ export declare class AdminRevenueController {
         id: string;
         createdAt: Date;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         scope: "vendor" | "global" | "category";
         scopeRefId: string | null;
         deliveryFeeFlat: number;
@@ -38,6 +40,8 @@ export declare class AdminRevenueController {
         scope: "vendor" | "global" | "category";
         scopeRefId: string | null;
         commissionPct: number;
+        commissionType: string;
+        commissionFixed: number | null;
         deliveryFeeFlat: number;
         freeDeliveryThreshold: number | null;
         deliveryFeeTier1: number | null;

@@ -30,13 +30,13 @@ export declare class AdminVendorDiscountsController {
     create(vendorId: string, dto: CreateVendorDiscountDto): Promise<{
         id: string;
         createdAt: Date;
+        isActive: boolean;
         updatedAt: Date;
         vendorId: string;
         productId: string | null;
         menuItemId: string | null;
         scope: string;
         minOrderValue: number;
-        isActive: boolean;
         discountType: string;
         discountValue: number;
         maxDiscount: number | null;
@@ -52,13 +52,13 @@ export declare class AdminVendorDiscountsController {
     update(id: string, dto: UpdateVendorDiscountDto): Promise<{
         id: string;
         createdAt: Date;
+        isActive: boolean;
         updatedAt: Date;
         vendorId: string;
         productId: string | null;
         menuItemId: string | null;
         scope: string;
         minOrderValue: number;
-        isActive: boolean;
         discountType: string;
         discountValue: number;
         maxDiscount: number | null;
@@ -74,13 +74,13 @@ export declare class AdminVendorDiscountsController {
     toggleActive(id: string): Promise<{
         id: string;
         createdAt: Date;
+        isActive: boolean;
         updatedAt: Date;
         vendorId: string;
         productId: string | null;
         menuItemId: string | null;
         scope: string;
         minOrderValue: number;
-        isActive: boolean;
         discountType: string;
         discountValue: number;
         maxDiscount: number | null;

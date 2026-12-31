@@ -99,12 +99,14 @@ export declare class AuthController {
     }>;
     forgotPasswordRequest(dto: ForgotPasswordRequestDto): Promise<{
         message: string;
+        maskedEmail?: string;
         devOtp?: string;
     }>;
     forgotPasswordReset(dto: ForgotPasswordResetDto): Promise<{
         tokens: import("./auth.types").TokenPair;
         userId: string;
         role: import("./auth.types").UserRole;
+        user?: any;
         message: string;
     }>;
 }

@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.UpdateVendorLocationDto = exports.UpsertVendorProfileDto = void 0;
+exports.UpdateAvgPrepTimeDto = exports.UpdateVendorLocationDto = exports.UpsertVendorProfileDto = void 0;
 const class_validator_1 = require("class-validator");
 const VENDOR_TYPES = ['grocery', 'restaurant', 'both'];
 class UpsertVendorProfileDto {
@@ -27,6 +27,7 @@ class UpsertVendorProfileDto {
     upiId;
     imageUrl;
     businessType;
+    avgPrepTimeMinutes;
 }
 exports.UpsertVendorProfileDto = UpsertVendorProfileDto;
 __decorate([
@@ -103,6 +104,14 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], UpsertVendorProfileDto.prototype, "businessType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], UpsertVendorProfileDto.prototype, "avgPrepTimeMinutes", void 0);
 class UpdateVendorLocationDto {
     pickupLat;
     pickupLng;
@@ -120,4 +129,16 @@ __decorate([
     (0, class_validator_1.Max)(180),
     __metadata("design:type", Number)
 ], UpdateVendorLocationDto.prototype, "pickupLng", void 0);
+class UpdateAvgPrepTimeDto {
+    avgPrepTimeMinutes;
+}
+exports.UpdateAvgPrepTimeDto = UpdateAvgPrepTimeDto;
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.avgPrepTimeMinutes !== null && o.avgPrepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], UpdateAvgPrepTimeDto.prototype, "avgPrepTimeMinutes", void 0);
 //# sourceMappingURL=vendor-profile.dto.js.map

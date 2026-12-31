@@ -42,6 +42,9 @@ let VendorCatalogController = class VendorCatalogController {
     async updateBusinessHours(user, dto) {
         return this.catalog.updateBusinessHours(user.sub, dto);
     }
+    async updatePrepTime(user, dto) {
+        return this.catalog.updateVendorAvgPrepTime(user.sub, dto.avgPrepTimeMinutes ?? null);
+    }
     async updateLocation(user, dto) {
         return this.catalog.updateVendorLocation(user.sub, dto);
     }
@@ -170,6 +173,14 @@ __decorate([
     __metadata("design:paramtypes", [Object, business_hours_dto_1.UpdateBusinessHoursDto]),
     __metadata("design:returntype", Promise)
 ], VendorCatalogController.prototype, "updateBusinessHours", null);
+__decorate([
+    (0, common_1.Patch)('vendors/me/prep-time'),
+    __param(0, (0, current_user_decorator_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, vendor_profile_dto_1.UpdateAvgPrepTimeDto]),
+    __metadata("design:returntype", Promise)
+], VendorCatalogController.prototype, "updatePrepTime", null);
 __decorate([
     (0, common_1.Patch)('vendors/me/location'),
     __param(0, (0, current_user_decorator_1.CurrentUser)()),

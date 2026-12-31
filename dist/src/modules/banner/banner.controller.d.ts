@@ -665,11 +665,11 @@ export declare class AdminBannerController {
         id: string;
         link: string | null;
         createdAt: Date;
-        imageUrl: string;
-        sortOrder: number;
         pincode: string | null;
         serviceAreaId: string | null;
         isActive: boolean;
+        imageUrl: string;
+        sortOrder: number;
         startsAt: Date | null;
         title: string;
         subtitle: string | null;

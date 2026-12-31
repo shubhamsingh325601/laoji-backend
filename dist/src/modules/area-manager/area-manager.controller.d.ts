@@ -180,17 +180,17 @@ export declare class AreaManagerController {
     }[]>;
     createHeroBanner(user: JwtAccessPayload, dto: CreateAreaBannerDto): Promise<{
         id: string;
-        pincode: string | null;
         link: string | null;
+        createdAt: Date;
+        pincode: string | null;
         serviceAreaId: string | null;
         isActive: boolean;
-        createdAt: Date;
         imageUrl: string;
         sortOrder: number;
+        startsAt: Date | null;
         title: string;
         subtitle: string | null;
         placement: string;
-        startsAt: Date | null;
         endsAt: Date | null;
     }>;
     updateHeroBanner(user: JwtAccessPayload, id: string, dto: UpdateAreaBannerDto): Promise<{

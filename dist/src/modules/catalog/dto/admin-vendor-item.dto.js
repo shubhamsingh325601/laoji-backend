@@ -70,6 +70,9 @@ class CreateAdminVendorItemDto {
     categoryId;
     stockQty;
     commissionPct;
+    commissionType;
+    commissionFixed;
+    prepTimeMinutes;
     productId;
     isCustomisable;
     variants;
@@ -136,10 +139,31 @@ __decorate([
 ], CreateAdminVendorItemDto.prototype, "stockQty", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionPct !== null && o.commissionPct !== undefined),
     (0, class_validator_1.IsNumber)(),
     (0, class_validator_1.Min)(0),
-    __metadata("design:type", Number)
+    __metadata("design:type", Object)
 ], CreateAdminVendorItemDto.prototype, "commissionPct", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['percentage', 'fixed']),
+    __metadata("design:type", String)
+], CreateAdminVendorItemDto.prototype, "commissionType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionFixed !== null && o.commissionFixed !== undefined),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Object)
+], CreateAdminVendorItemDto.prototype, "commissionFixed", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], CreateAdminVendorItemDto.prototype, "prepTimeMinutes", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
@@ -184,6 +208,9 @@ class UpdateAdminVendorItemDto {
     categoryId;
     stockQty;
     commissionPct;
+    commissionType;
+    commissionFixed;
+    prepTimeMinutes;
     isCustomisable;
     variants;
     addons;
@@ -246,10 +273,31 @@ __decorate([
 ], UpdateAdminVendorItemDto.prototype, "stockQty", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionPct !== null && o.commissionPct !== undefined),
     (0, class_validator_1.IsNumber)(),
     (0, class_validator_1.Min)(0),
-    __metadata("design:type", Number)
+    __metadata("design:type", Object)
 ], UpdateAdminVendorItemDto.prototype, "commissionPct", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['percentage', 'fixed']),
+    __metadata("design:type", String)
+], UpdateAdminVendorItemDto.prototype, "commissionType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.commissionFixed !== null && o.commissionFixed !== undefined),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    __metadata("design:type", Object)
+], UpdateAdminVendorItemDto.prototype, "commissionFixed", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.ValidateIf)((o) => o.prepTimeMinutes !== null && o.prepTimeMinutes !== undefined),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(300),
+    __metadata("design:type", Object)
+], UpdateAdminVendorItemDto.prototype, "prepTimeMinutes", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsBoolean)(),

@@ -11,7 +11,7 @@ export declare class UploadsController {
     myKycDocuments(user: JwtAccessPayload): Promise<{
         id: string;
         userId: string;
-        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+        role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
         docType: string;
         secureUrl: string;
         publicId: string;
@@ -29,7 +29,7 @@ export declare class UploadsController {
     allKycDocuments(status?: 'pending' | 'verified' | 'rejected'): Promise<{
         id: string;
         userId: string;
-        role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+        role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
         docType: string;
         secureUrl: string;
         publicId: string;
@@ -43,7 +43,7 @@ export declare class UploadsController {
         document: {
             id: string;
             userId: string;
-            role: "customer" | "vendor" | "delivery_partner" | "admin" | "area_manager";
+            role: "customer" | "vendor" | "delivery_partner" | "area_manager" | "admin";
             docType: string;
             secureUrl: string;
             publicId: string;

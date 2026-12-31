@@ -37,13 +37,13 @@ export declare class AreaManagerService {
     create(dto: CreateAreaManagerDto): Promise<{
         id: string;
         name: string;
-        email: string;
         phone: string;
-        pincode: string;
+        email: string;
         passwordHash: string | null;
+        createdAt: Date;
+        pincode: string;
         serviceAreaId: string | null;
         isActive: boolean;
-        createdAt: Date;
         updatedAt: Date;
     }>;
     update(id: string, dto: UpdateAreaManagerDto): Promise<{
@@ -238,17 +238,17 @@ export declare class AreaManagerService {
     }[]>;
     createAreaHeroBanner(userId: string, dto: CreateAreaBannerDto): Promise<{
         id: string;
-        pincode: string | null;
         link: string | null;
+        createdAt: Date;
+        pincode: string | null;
         serviceAreaId: string | null;
         isActive: boolean;
-        createdAt: Date;
         imageUrl: string;
         sortOrder: number;
+        startsAt: Date | null;
         title: string;
         subtitle: string | null;
         placement: string;
-        startsAt: Date | null;
         endsAt: Date | null;
     }>;
     updateAreaHeroBanner(userId: string, bannerId: string, dto: UpdateAreaBannerDto): Promise<{
